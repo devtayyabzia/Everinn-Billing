@@ -17,7 +17,7 @@ namespace Billing.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -130,6 +130,9 @@ namespace Billing.Infrastructure.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("ModuleId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -150,6 +153,8 @@ namespace Billing.Infrastructure.Migrations
 
                     b.HasIndex("ApplicationId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("ModuleId", "ApplicationId");
 
                     b.ToTable("ApplicationFeatures", t =>
                         {
@@ -196,6 +201,64 @@ namespace Billing.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_ApplicationFeatureHistory_ChangedBy", "(\"Change\" = 2) = (\"ChangedBy\" IS NULL)");
 
                             t.HasCheckConstraint("CK_ApplicationFeatureHistory_Reason", "(\"Change\" = 0 AND \"Reason\" IS NOT NULL AND (\"Reason\" <> 4 OR btrim(coalesce(\"Message\", '')) <> '')) OR (\"Change\" <> 0 AND \"Reason\" IS NULL AND \"Message\" IS NULL AND \"Until\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Billing.Core.Domain.Entities.ApplicationModule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsMandatory")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("ApplicationModules");
+                });
+
+            modelBuilder.Entity("Billing.Core.Domain.Entities.ApplicationModuleDependency", b =>
+                {
+                    b.Property<Guid>("ModuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequiredModuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ModuleId", "RequiredModuleId");
+
+                    b.HasIndex("ModuleId", "ApplicationId");
+
+                    b.HasIndex("RequiredModuleId", "ApplicationId");
+
+                    b.ToTable("ApplicationModuleDependencies", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApplicationModuleDependencies_Self", "\"ModuleId\" <> \"RequiredModuleId\"");
                         });
                 });
 
@@ -2457,7 +2520,16 @@ namespace Billing.Infrastructure.Migrations
                         .HasForeignKey("ParentFeatureId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Billing.Core.Domain.Entities.ApplicationModule", "Module")
+                        .WithMany("Features")
+                        .HasForeignKey("ModuleId", "ApplicationId")
+                        .HasPrincipalKey("Id", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Application");
+
+                    b.Navigation("Module");
 
                     b.Navigation("ParentFeature");
                 });
@@ -2471,6 +2543,34 @@ namespace Billing.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ApplicationFeature");
+                });
+
+            modelBuilder.Entity("Billing.Core.Domain.Entities.ApplicationModule", b =>
+                {
+                    b.HasOne("Billing.Core.Domain.Entities.Application", "Application")
+                        .WithMany("Modules")
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Application");
+                });
+
+            modelBuilder.Entity("Billing.Core.Domain.Entities.ApplicationModuleDependency", b =>
+                {
+                    b.HasOne("Billing.Core.Domain.Entities.ApplicationModule", null)
+                        .WithMany("Dependencies")
+                        .HasForeignKey("ModuleId", "ApplicationId")
+                        .HasPrincipalKey("Id", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Billing.Core.Domain.Entities.ApplicationModule", null)
+                        .WithMany()
+                        .HasForeignKey("RequiredModuleId", "ApplicationId")
+                        .HasPrincipalKey("Id", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingCountry", b =>
@@ -3153,6 +3253,15 @@ namespace Billing.Infrastructure.Migrations
 
             modelBuilder.Entity("Billing.Core.Domain.Entities.Application", b =>
                 {
+                    b.Navigation("Features");
+
+                    b.Navigation("Modules");
+                });
+
+            modelBuilder.Entity("Billing.Core.Domain.Entities.ApplicationModule", b =>
+                {
+                    b.Navigation("Dependencies");
+
                     b.Navigation("Features");
                 });
 

@@ -1,10 +1,10 @@
 # Billing API
 
-.NET 9, ASP.NET Core, EF Core 9, PostgreSQL. Layers: `Core` → `Application` → `Infrastructure` → `WebApi`.
+.NET 10, ASP.NET Core, EF Core 10, PostgreSQL. Layers: `Core` → `Application` → `Infrastructure` → `WebApi`.
 
 ## Run locally
 
-Requires a PostgreSQL server on `localhost:5432` (user `postgres`, password `admin`), or change the connection string in `WebApi/appsettings.Development.json`.
+Requires a PostgreSQL server on `localhost:5432`. Set your own user and password in the connection string in `WebApi/appsettings.json`; that user owns the database it creates, so it needs the `CREATEDB` right.
 
 ```text
 cd Backend
@@ -57,7 +57,7 @@ dotnet dotnet-ef migrations add <Name> --project Infrastructure --startup-projec
 
 ## Configuration
 
-`appsettings.json` holds no secrets. Local values live in `appsettings.Development.json`. Every other environment must supply these, usually as environment variables (`__` separates sections). The API refuses to start when a required value is missing.
+`appsettings.json` holds the local development values, secrets included. Git ignores it: never commit it or deploy it. Every other environment must supply these, usually as environment variables (`__` separates sections). The API refuses to start when a required value is missing.
 
 | Setting | Environment variable | Rule |
 |---|---|---|

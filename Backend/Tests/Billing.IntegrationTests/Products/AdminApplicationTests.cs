@@ -319,6 +319,25 @@ public class AdminApplicationTests
     }
 
     [Fact]
+    public async Task AMandatoryFeature_CanBeDisabled_UnlessItIsUsers()
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var (application, features) = await SeedApplicationAsync();
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().ApplicationFeatures.Where(item => item.Id == features[1].Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsMandatory, true));
+
+        using var export = await DisableAsync(admin, application.Id, features[1].Id, new { reason = "Incident" });
+        using var users = await DisableAsync(admin, application.Id, features[0].Id, new { reason = "Incident" });
+
+        var details = await DataAsync(export);
+        Assert.True(FeatureIn(details, features[1].Id).GetProperty("isDisabled").GetBoolean());
+        Assert.True(FeatureIn(details, features[1].Id).GetProperty("canBeDisabled").GetBoolean());
+        Assert.False(FeatureIn(details, features[0].Id).GetProperty("canBeDisabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest, users.StatusCode);
+    }
+
+    [Fact]
     public async Task TheDatabase_RefusesADisabledFeatureWithoutAReason()
     {
         var (_, features) = await SeedApplicationAsync();
@@ -339,9 +358,10 @@ public class AdminApplicationTests
         {
             Id = Guid.NewGuid(), Code = $"app{marker}", Name = $"App {marker}", Description = "Test application.", IsActive = isActive, SortOrder = 99
         };
+        var module = new ApplicationModule { Id = Guid.NewGuid(), ApplicationId = application.Id, Code = "app", Name = "App", IsMandatory = true };
         ApplicationFeature Feature(string code, string name, bool mandatory, int order) => new()
         {
-            Id = Guid.NewGuid(), ApplicationId = application.Id, Code = code, Name = name, Description = name,
+            Id = Guid.NewGuid(), ApplicationId = application.Id, ModuleId = module.Id, Code = code, Name = name, Description = name,
             Kind = mandatory ? FeatureKind.Quota : FeatureKind.Boolean, UnitLabel = mandatory ? "user" : string.Empty,
             IsMandatory = mandatory, SortOrder = order
         };
@@ -350,6 +370,7 @@ public class AdminApplicationTests
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         context.Applications.Add(application);
+        context.ApplicationModules.Add(module);
         context.ApplicationFeatures.AddRange(features);
         await context.SaveChangesAsync();
         return (application, features);

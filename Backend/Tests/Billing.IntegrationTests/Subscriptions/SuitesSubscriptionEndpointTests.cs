@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Billing.IntegrationTests.Subscriptions;
 
-// The plan includes 10 users and 3 projects of Suites and nothing else. The organization has the same id in both applications.
+// The plan includes 10 users, 3 projects with clients, and the mandatory modules of Suites. The organization has the same id in both applications.
 // The API leaves out fields that are null.
 [Collection(ApiCollection.Name)]
 public class SuitesSubscriptionEndpointTests
@@ -34,7 +34,8 @@ public class SuitesSubscriptionEndpointTests
         Assert.Equal((true, false, 10), Limits(subscription, "users"));
         Assert.Equal((true, false, 3), Limits(subscription, "projects"));
         Assert.Equal((false, false, (int?)null), Limits(subscription, "boards"));
-        Assert.Equal((false, false, (int?)null), Limits(subscription, "leaves"));
+        Assert.Equal((true, false, (int?)null), Limits(subscription, "leaves"));
+        Assert.Equal((false, false, (int?)null), Limits(subscription, "jobs"));
         // Every Suites feature in the catalogue, which other tests may add to.
         Assert.Equal(await SuitesFeatureCountAsync(), subscription.GetProperty("features").GetArrayLength());
     }

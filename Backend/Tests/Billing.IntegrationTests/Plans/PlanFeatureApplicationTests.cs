@@ -149,6 +149,7 @@ public class PlanFeatureApplicationTests
         {
             Id = Guid.NewGuid(),
             ApplicationId = applicationId,
+            ModuleId = applicationId == Applications.SuitesId ? ApplicationModules.SuitesWorkManagementId : ApplicationModules.TimeLinksAppId,
             Code = $"feature-{Guid.NewGuid():N}",
             Name = "Projects",
             Kind = FeatureKind.Quota

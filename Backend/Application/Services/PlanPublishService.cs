@@ -339,12 +339,8 @@ public sealed class PlanPublishService
             }
             if (!planApplication.Features.Any(feature => feature.IsEnabled))
                 problems.Add(Issue(ApplicationsStep, $"Include at least one feature of {name}."));
-            foreach (var mandatory in application.Features.Where(feature => feature.IsMandatory))
-            {
-                if (!planApplication.Features.Any(feature => feature.ApplicationFeatureId == mandatory.Id && feature.IsEnabled))
-                    problems.Add(Issue(ApplicationsStep, $"{mandatory.Name} is required in every plan that includes {name}."));
-            }
             var included = planApplication.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeatureId).ToHashSet();
+            problems.AddRange(PlanModules.FindProblems(application, included).Select(problem => Issue(ApplicationsStep, problem)));
             foreach (var child in application.Features.Where(feature => feature.ParentFeatureId != null && included.Contains(feature.Id)))
             {
                 if (!included.Contains(child.ParentFeatureId!.Value))

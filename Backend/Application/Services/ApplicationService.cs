@@ -10,7 +10,7 @@ namespace Billing.Application.Services;
 
 /// <summary>
 /// Applications and features are defined in code. Admins view them and disable a feature for every organization
-/// at once. Mandatory features can never be disabled.
+/// at once. The users feature can never be disabled.
 /// </summary>
 public sealed class ApplicationService
 {
@@ -69,7 +69,7 @@ public sealed class ApplicationService
     {
         var feature = await FeatureAsync(applicationId, featureId, cancellationToken);
         var now = Now();
-        if (feature.IsMandatory)
+        if (feature.Code == ApplicationFeatures.UsersCode)
             throw new UserVisibleException($"{feature.Name} is required in every plan of {feature.Application.Name}, so it can't be disabled.");
         if (!feature.Application.IsActive)
             throw new UserVisibleException($"{feature.Application.Name} is inactive, so its features can't be disabled.");

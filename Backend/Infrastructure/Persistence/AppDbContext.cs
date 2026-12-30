@@ -26,6 +26,8 @@ public class AppDbContext : DbContext
     #region Applications
 
     public DbSet<ProductApplication> Applications => Set<ProductApplication>();
+    public DbSet<ApplicationModule> ApplicationModules => Set<ApplicationModule>();
+    public DbSet<ApplicationModuleDependency> ApplicationModuleDependencies => Set<ApplicationModuleDependency>();
     public DbSet<ApplicationFeature> ApplicationFeatures => Set<ApplicationFeature>();
     public DbSet<ApplicationFeatureHistory> ApplicationFeatureHistory => Set<ApplicationFeatureHistory>();
 
@@ -158,6 +160,36 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ProductApplication>()
             .HasIndex(application => application.Code)
             .IsUnique();
+        modelBuilder.Entity<ApplicationModule>(module =>
+        {
+            module.HasIndex(entity => new { entity.ApplicationId, entity.Code }).IsUnique();
+            module.HasAlternateKey(entity => new { entity.Id, entity.ApplicationId });
+            module.HasOne(entity => entity.Application)
+                .WithMany(application => application.Modules)
+                .HasForeignKey(entity => entity.ApplicationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Both keys carry the ApplicationId, so a feature or a dependency can't point to another application's module.
+            module.HasMany(entity => entity.Features)
+                .WithOne(feature => feature.Module)
+                .HasForeignKey(feature => new { feature.ModuleId, feature.ApplicationId })
+                .HasPrincipalKey(entity => new { entity.Id, entity.ApplicationId })
+                .OnDelete(DeleteBehavior.Restrict);
+            module.HasMany(entity => entity.Dependencies)
+                .WithOne()
+                .HasForeignKey(dependency => new { dependency.ModuleId, dependency.ApplicationId })
+                .HasPrincipalKey(entity => new { entity.Id, entity.ApplicationId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ApplicationModuleDependency>(dependency =>
+        {
+            dependency.HasKey(entity => new { entity.ModuleId, entity.RequiredModuleId });
+            dependency.HasOne<ApplicationModule>()
+                .WithMany()
+                .HasForeignKey(entity => new { entity.RequiredModuleId, entity.ApplicationId })
+                .HasPrincipalKey(module => new { module.Id, module.ApplicationId })
+                .OnDelete(DeleteBehavior.Restrict);
+            dependency.ToTable(table => table.HasCheckConstraint("CK_ApplicationModuleDependencies_Self", "\"ModuleId\" <> \"RequiredModuleId\""));
+        });
         modelBuilder.Entity<ApplicationFeature>()
             .HasIndex(feature => new { feature.ApplicationId, feature.Code })
             .IsUnique();

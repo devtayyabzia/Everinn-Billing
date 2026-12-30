@@ -13,15 +13,17 @@ public class ApplicationFeature : IEntity
     public Guid Id { get; set; }
     public Guid ApplicationId { get; set; }
     public Application Application { get; set; } = null!;
+    public Guid ModuleId { get; set; }
+    public ApplicationModule Module { get; set; } = null!;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public FeatureKind Kind { get; set; }
     public string UnitLabel { get; set; } = string.Empty;
-    /// <summary>Every plan that includes the application must include this feature. It can never be disabled.</summary>
+    /// <summary>Every plan that includes the module must include this feature.</summary>
     public bool IsMandatory { get; set; }
     public int SortOrder { get; set; }
-    /// <summary>A plan can include this feature only if it includes the parent too. One level, within one application.</summary>
+    /// <summary>This feature works only while the parent does: a plan needs both, and disabling the parent for everyone stops this one too. One level, within one module.</summary>
     public Guid? ParentFeatureId { get; set; }
     public ApplicationFeature? ParentFeature { get; set; }
 

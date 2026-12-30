@@ -9,17 +9,20 @@ public sealed class PlanCatalogApplicationDto
     public Guid Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public List<ApplicationModuleDto> Modules { get; set; } = [];
     public List<PlanCatalogFeatureDto> Features { get; set; } = [];
 }
 
 public sealed class PlanCatalogFeatureDto
 {
     public Guid Id { get; set; }
+    public Guid ModuleId { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public FeatureKind Kind { get; set; }
     public string UnitLabel { get; set; } = string.Empty;
+    /// <summary>In every plan that includes its module.</summary>
     public bool IsMandatory { get; set; }
     public bool IsUsers { get; set; }
     /// <summary>The feature that must be in the plan for this one to be in it.</summary>

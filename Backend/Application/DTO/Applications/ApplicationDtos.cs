@@ -22,18 +22,36 @@ public sealed class ApplicationDetailsDto
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public List<ApplicationModuleDto> Modules { get; set; } = [];
     public List<ApplicationFeatureDto> Features { get; set; } = [];
 }
 
-public sealed class ApplicationFeatureDto
+/// <summary>A group of features sold together. Defined in code, like the application.</summary>
+public sealed class ApplicationModuleDto
 {
     public Guid Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    /// <summary>In every plan that includes the application.</summary>
+    public bool IsMandatory { get; set; }
+    /// <summary>The modules that must be in a plan for this one to be in it.</summary>
+    public List<Guid> RequiredModuleIds { get; set; } = [];
+}
+
+public sealed class ApplicationFeatureDto
+{
+    public Guid Id { get; set; }
+    public Guid ModuleId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
     public FeatureKind Kind { get; set; }
     public string UnitLabel { get; set; } = string.Empty;
+    /// <summary>In every plan that includes its module.</summary>
     public bool IsMandatory { get; set; }
+    /// <summary>False for Users only: organizations could no longer sign anyone in.</summary>
+    public bool CanBeDisabled { get; set; }
     /// <summary>The feature that must be in a plan for this one to be in it. While the parent is disabled, this one is off too.</summary>
     public Guid? ParentFeatureId { get; set; }
     /// <summary>Disabled right now. False once <see cref="DisabledUntil"/> has passed, even before anyone enables it.</summary>

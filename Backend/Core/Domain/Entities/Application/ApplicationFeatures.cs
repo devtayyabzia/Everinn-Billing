@@ -16,6 +16,12 @@ public static class ApplicationFeatures
     public const string EvaluationsCode = "evaluations";
     public const string ResourcingCode = "resourcing";
     public const string IntegrationsCode = "integrations";
+    public const string NoticeBoardCode = "notice_board";
+    public const string EmployeesCode = "employees";
+    public const string DocumentsCode = "documents";
+    public const string RotaCode = "rota";
+    public const string SalariesCode = "salaries";
+    public const string LoansCode = "loans";
 
     public static readonly Guid SuitesUsersId = Guid.Parse("b3f1c6a2-8d47-4e15-9a0c-5e2d7f4b1a91");
     public static readonly Guid SuitesProjectsId = Guid.Parse("9dc77ad8-f286-4b1b-8c54-d715d4dcea18");
@@ -30,6 +36,13 @@ public static class ApplicationFeatures
     public static readonly Guid SuitesResourcingId = Guid.Parse("4590948e-97ad-4059-963a-768a9b6bd646");
     public static readonly Guid SuitesIntegrationsId = Guid.Parse("fc102d41-8cd0-4d5b-bc0c-6531c5b20cd3");
     public static readonly Guid SuitesClientManagementId = Guid.Parse("6a1f3c9d-2b74-4e88-a5d1-7c3e9f04b812");
+    public static readonly Guid SuitesNoticeBoardId = Guid.Parse("09127e6a-23aa-49fa-838f-934f118f1149");
+    public static readonly Guid SuitesEmployeesId = Guid.Parse("8e042be7-2d9d-4623-8606-24ec52ace582");
+    public static readonly Guid SuitesDocumentsId = Guid.Parse("16673135-50be-4f9d-93e6-660a42380a87");
+    // The id Company Suits already uses for it.
+    public static readonly Guid SuitesRotaId = Guid.Parse("2d8e5b17-94c3-4f6a-8b20-e71c5a3d9f46");
+    public static readonly Guid SuitesSalariesId = Guid.Parse("08501fbc-a103-4c95-a0d3-803d2de21f58");
+    public static readonly Guid SuitesLoansId = Guid.Parse("a00ea7be-57c3-4afe-b7bf-a8d64f1e7a7c");
     #endregion
 
     #region TimeLinks
@@ -54,34 +67,54 @@ public static class ApplicationFeatures
     public static ApplicationFeature[] FeatureSet() =>
     [
         #region Suites
-        Users(SuitesUsersId, Applications.SuitesId),
-        Quota(SuitesProjectsId, Applications.SuitesId, ProjectsCode, "Projects", "Maximum projects.", "projects", 1),
-        ChildOf(SuitesProjectsId, Quota(SuitesBoardsId, Applications.SuitesId, BoardsCode, "Boards", "Boards module and the maximum number of boards.", "boards", 2)),
-        ChildOf(SuitesProjectsId, Boolean(SuitesClientManagementId, Applications.SuitesId, ClientManagementCode, "Client Management", "Client pages: create, edit, archive and list clients.", 3)),
-        Boolean(SuitesLeavesId, Applications.SuitesId, LeavesCode, "Leaves", "Leave management module.", 4),
-        Boolean(SuitesAttendanceId, Applications.SuitesId, AttendanceCode, "Attendance", "Attendance module.", 5),
-        Boolean(SuitesReimbursementsId, Applications.SuitesId, ReimbursementsCode, "Reimbursements", "Reimbursements module.", 6),
-        Boolean(SuitesAssetsId, Applications.SuitesId, AssetsCode, "Assets", "Assets module.", 7),
-        Boolean(SuitesJobsId, Applications.SuitesId, JobsCode, "Jobs", "Jobs and recruitment module.", 8),
-        Boolean(SuitesCalendarId, Applications.SuitesId, CalendarCode, "Calendar", "Calendar module.", 9),
-        Boolean(SuitesEvaluationsId, Applications.SuitesId, EvaluationsCode, "Evaluations", "Evaluations module.", 10),
-        Boolean(SuitesResourcingId, Applications.SuitesId, ResourcingCode, "Resourcing", "Resourcing module.", 11),
-        Boolean(SuitesIntegrationsId, Applications.SuitesId, IntegrationsCode, "Integrations", "TimeLinks and Google Calendar integrations.", 12),
+        // The order runs through the whole application, module by module.
+        Users(SuitesUsersId, ApplicationModules.SuitesCoreId, Applications.SuitesId),
+        Mandatory(Boolean(SuitesCalendarId, ApplicationModules.SuitesCoreId, Applications.SuitesId, CalendarCode, "Calendar", "Company calendar and events.", 1)),
+        Mandatory(Boolean(SuitesNoticeBoardId, ApplicationModules.SuitesCoreId, Applications.SuitesId, NoticeBoardCode, "Notice Board", "Notices for everyone in the organization.", 2)),
+        Boolean(SuitesIntegrationsId, ApplicationModules.SuitesCoreId, Applications.SuitesId, IntegrationsCode, "Integrations", "TimeLinks and Google Calendar integrations.", 3),
+
+        Mandatory(Boolean(SuitesEmployeesId, ApplicationModules.SuitesEmployeeManagementId, Applications.SuitesId, EmployeesCode, "Employee Records", "Employees, departments and designations.", 4)),
+        Mandatory(Boolean(SuitesDocumentsId, ApplicationModules.SuitesEmployeeManagementId, Applications.SuitesId, DocumentsCode, "Documents", "Employee documents and the ones each employee must provide.", 5)),
+        Mandatory(Boolean(SuitesLeavesId, ApplicationModules.SuitesEmployeeManagementId, Applications.SuitesId, LeavesCode, "Leaves", "Leave policies, requests and balances.", 6)),
+        Boolean(SuitesReimbursementsId, ApplicationModules.SuitesEmployeeManagementId, Applications.SuitesId, ReimbursementsCode, "Reimbursements", "Expense claims, approval and payment.", 7),
+        Boolean(SuitesEvaluationsId, ApplicationModules.SuitesEmployeeManagementId, Applications.SuitesId, EvaluationsCode, "Evaluations", "Employee evaluations and templates.", 8),
+
+        Mandatory(Boolean(SuitesAttendanceId, ApplicationModules.SuitesAttendanceId, Applications.SuitesId, AttendanceCode, "Attendance", "Attendance and shift management.", 9)),
+        ChildOf(SuitesAttendanceId, Boolean(SuitesRotaId, ApplicationModules.SuitesAttendanceId, Applications.SuitesId, RotaCode, "Rota", "Weekly staff rota with sites, split shifts and publishing.", 10)),
+
+        Mandatory(Boolean(SuitesJobsId, ApplicationModules.SuitesRecruitmentId, Applications.SuitesId, JobsCode, "Jobs", "Job posts and applications.", 11)),
+
+        Mandatory(Quota(SuitesProjectsId, ApplicationModules.SuitesWorkManagementId, Applications.SuitesId, ProjectsCode, "Projects", "Maximum projects.", "projects", 12)),
+        ChildOf(SuitesProjectsId, Mandatory(Boolean(SuitesClientManagementId, ApplicationModules.SuitesWorkManagementId, Applications.SuitesId, ClientManagementCode, "Client Management", "Client pages: create, edit, archive and list clients.", 13))),
+        ChildOf(SuitesProjectsId, Quota(SuitesBoardsId, ApplicationModules.SuitesWorkManagementId, Applications.SuitesId, BoardsCode, "Boards", "Boards and the maximum number of them.", "boards", 14)),
+
+        Mandatory(Boolean(SuitesResourcingId, ApplicationModules.SuitesResourceManagementId, Applications.SuitesId, ResourcingCode, "Resourcing", "Resource allocations and reporting.", 15)),
+
+        Mandatory(Boolean(SuitesAssetsId, ApplicationModules.SuitesAssetsId, Applications.SuitesId, AssetsCode, "Assets", "Company assets and who holds them.", 16)),
+
+        Mandatory(Boolean(SuitesSalariesId, ApplicationModules.SuitesPayrollId, Applications.SuitesId, SalariesCode, "Salaries", "Employee salaries and their history.", 17)),
+        Mandatory(Boolean(SuitesLoansId, ApplicationModules.SuitesPayrollId, Applications.SuitesId, LoansCode, "Loans", "Employee loans and repayments.", 18)),
         #endregion
 
         #region TimeLinks
-        Users(TimeLinksUsersId, Applications.TimeLinksId),
-        Boolean(TimeLinksBlurScreenshotsId, Applications.TimeLinksId, BlurScreenshotsCode, "Blur Screenshots", "Setting to blur captured screenshots to protect sensitive on-screen content.", 1),
-        Boolean(TimeLinksAiDaySummaryId, Applications.TimeLinksId, AiDaySummaryCode, "AI Day Summary", "AI-generated summaries of each member's daily activity and work.", 2),
-        Boolean(TimeLinksRetentionPeriodId, Applications.TimeLinksId, RetentionPeriodCode, "Retention Period", "Storage retention settings: how long screenshots and activity data are kept before deletion.", 3),
-        Boolean(TimeLinksClientManagementId, Applications.TimeLinksId, ClientManagementCode, "Client Management", "Client pages and APIs: create, edit, archive and list clients.", 4),
-        Boolean(TimeLinksProjectManagementId, Applications.TimeLinksId, ProjectManagementCode, "Project Management", "Project administration: create projects, assign members, set budgets and manage project settings.", 5),
+        Users(TimeLinksUsersId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId),
+        Boolean(TimeLinksBlurScreenshotsId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, BlurScreenshotsCode, "Blur Screenshots", "Setting to blur captured screenshots to protect sensitive on-screen content.", 1),
+        Boolean(TimeLinksAiDaySummaryId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, AiDaySummaryCode, "AI Day Summary", "AI-generated summaries of each member's daily activity and work.", 2),
+        Boolean(TimeLinksRetentionPeriodId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, RetentionPeriodCode, "Retention Period", "Storage retention settings: how long screenshots and activity data are kept before deletion.", 3),
+        Boolean(TimeLinksClientManagementId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, ClientManagementCode, "Client Management", "Client pages and APIs: create, edit, archive and list clients.", 4),
+        Boolean(TimeLinksProjectManagementId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, ProjectManagementCode, "Project Management", "Project administration: create projects, assign members, set budgets and manage project settings.", 5),
         #endregion
 
         #region Mattermost
-        Users(MattermostUsersId, Applications.MattermostId)
+        Users(MattermostUsersId, ApplicationModules.MattermostAppId, Applications.MattermostId)
         #endregion
     ];
+
+    private static ApplicationFeature Mandatory(ApplicationFeature feature)
+    {
+        feature.IsMandatory = true;
+        return feature;
+    }
 
     private static ApplicationFeature ChildOf(Guid parentId, ApplicationFeature feature)
     {
@@ -89,10 +122,11 @@ public static class ApplicationFeatures
         return feature;
     }
 
-    private static ApplicationFeature Users(Guid id, Guid applicationId) => new()
+    private static ApplicationFeature Users(Guid id, Guid moduleId, Guid applicationId) => new()
     {
         Id = id,
         ApplicationId = applicationId,
+        ModuleId = moduleId,
         Code = UsersCode,
         Name = "Users",
         Description = "People who can sign in to the application.",
@@ -103,10 +137,11 @@ public static class ApplicationFeatures
     };
 
     private static ApplicationFeature Quota(
-        Guid id, Guid applicationId, string code, string name, string description, string unitLabel, int sortOrder) => new()
+        Guid id, Guid moduleId, Guid applicationId, string code, string name, string description, string unitLabel, int sortOrder) => new()
     {
         Id = id,
         ApplicationId = applicationId,
+        ModuleId = moduleId,
         Code = code,
         Name = name,
         Description = description,
@@ -116,10 +151,11 @@ public static class ApplicationFeatures
         SortOrder = sortOrder
     };
 
-    private static ApplicationFeature Boolean(Guid id, Guid applicationId, string code, string name, string description, int sortOrder) => new()
+    private static ApplicationFeature Boolean(Guid id, Guid moduleId, Guid applicationId, string code, string name, string description, int sortOrder) => new()
     {
         Id = id,
         ApplicationId = applicationId,
+        ModuleId = moduleId,
         Code = code,
         Name = name,
         Description = description,

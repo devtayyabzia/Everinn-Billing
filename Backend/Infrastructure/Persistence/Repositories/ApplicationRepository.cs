@@ -24,7 +24,19 @@ public sealed class ApplicationRepository : GenericRepository<ProductApplication
                 Code = application.Code,
                 Name = application.Name,
                 Description = application.Description,
-                IsActive = application.IsActive
+                IsActive = application.IsActive,
+                Modules = application.Modules
+                    .OrderBy(module => module.SortOrder)
+                    .Select(module => new ApplicationModuleDto
+                    {
+                        Id = module.Id,
+                        Code = module.Code,
+                        Name = module.Name,
+                        Description = module.Description,
+                        IsMandatory = module.IsMandatory,
+                        RequiredModuleIds = module.Dependencies.Select(dependency => dependency.RequiredModuleId).ToList()
+                    })
+                    .ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (details == null)
@@ -47,12 +59,14 @@ public sealed class ApplicationRepository : GenericRepository<ProductApplication
             .Select(row => new ApplicationFeatureDto
             {
                 Id = row.Feature.Id,
+                ModuleId = row.Feature.ModuleId,
                 Code = row.Feature.Code,
                 Name = row.Feature.Name,
                 Description = row.Feature.Description,
                 Kind = row.Feature.Kind,
                 UnitLabel = row.Feature.UnitLabel,
                 IsMandatory = row.Feature.IsMandatory,
+                CanBeDisabled = row.Feature.Code != ApplicationFeatures.UsersCode,
                 ParentFeatureId = row.Feature.ParentFeatureId,
                 IsDisabled = row.Feature.IsDisabled && (row.Feature.DisabledUntil == null || row.Feature.DisabledUntil > now),
                 DisabledReason = row.Feature.DisabledReason,

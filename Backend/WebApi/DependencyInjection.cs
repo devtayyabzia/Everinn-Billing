@@ -3,7 +3,7 @@ using Billing.WebApi.ServiceBuilders;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 namespace Billing.WebApi;
 
@@ -16,6 +16,7 @@ public static class DependencyInjection
             options.AddDocumentTransformer((document, _, _) =>
             {
                 document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
                 document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
                 {
                     Type = SecuritySchemeType.Http,
@@ -23,16 +24,10 @@ public static class DependencyInjection
                     BearerFormat = "JWT",
                     Description = "Enter the JWT token."
                 };
-                document.SecurityRequirements.Add(new OpenApiSecurityRequirement
+                document.Security ??= [];
+                document.Security.Add(new OpenApiSecurityRequirement
                 {
-                    [new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    }] = []
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = []
                 });
                 return Task.CompletedTask;
             });

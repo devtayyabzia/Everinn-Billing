@@ -1,0 +1,52 @@
+#!/bin/bash
+
+# Run from Backend so the pinned local dotnet-ef tool and global.json are used.
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+
+COMMAND=$1
+shift
+
+PROJECT="Infrastructure"
+STARTUP="WebApi"
+
+case "$COMMAND" in
+    database-update)
+        dotnet dotnet-ef database update \
+            --project "$PROJECT" \
+            --startup-project "$STARTUP"
+        ;;
+
+    migrations-add)
+        NAME=""
+
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --name)
+                    NAME="$2"
+                    shift 2 || break
+                    ;;
+                *)
+                    echo "Unknown argument: $1"
+                    exit 1
+                    ;;
+            esac
+        done
+
+        if [[ -z "$NAME" ]]; then
+            echo "Error: Migration name is required."
+            echo "Usage: ./run migration-add --name MigrationName"
+            exit 1
+        fi
+
+        dotnet dotnet-ef migrations add "$NAME" \
+            --project "$PROJECT" \
+            --startup-project "$STARTUP"
+        ;;
+
+    *)
+        echo "Available commands:"
+        echo "  ./run database-update"
+        echo "  ./run migrations-add --name MigrationName"
+        exit 1
+        ;;
+esac

@@ -49,7 +49,7 @@ public sealed class BillingApiFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         builder.UseEnvironment("Testing");
 
-        // Added last, so these values win over every appsettings file (including appsettings.Development.json).
+        // Added last, so these values win over appsettings.json.
         builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] = _database.GetConnectionString(),

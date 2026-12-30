@@ -143,11 +143,10 @@ public class SuitesUsageRenewalTests
                 new
                 {
                     applicationId = Applications.SuitesId,
-                    features = new object[]
-                    {
+                    features = SuitesPlanFeatures.WithAlwaysOn(
                         new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 5, additionalQuantityStep = 5 },
-                        new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 }
-                    }
+                        new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
+                        SuitesPlanFeatures.On(ApplicationFeatures.SuitesClientManagementId))
                 }
             }
         })).EnsureSuccessStatusCode();

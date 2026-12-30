@@ -6,8 +6,8 @@ using ProductApplication = Billing.Core.Domain.Entities.Application;
 namespace Billing.WebApi.Seeders;
 
 /// <summary>
-/// Adds applications and features defined in code and keeps their names and descriptions in step with it.
-/// It never deletes one, and never changes whether a feature is disabled: admins own that state.
+/// Adds applications, modules and features defined in code and keeps their names and descriptions in step with it.
+/// It never deletes one (only a dependency between modules that the code dropped), and never changes whether a feature is disabled: admins own that state.
 /// </summary>
 public static class ApplicationsSeeder
 {
@@ -20,7 +20,34 @@ public static class ApplicationsSeeder
     public static void Seed(AppDbContext context)
     {
         SeedApplications(Applications.ApplicationSet(), context);
+        SeedModules(ApplicationModules.ModuleSet(), context);
         SeedFeatures(ApplicationFeatures.FeatureSet(), context);
+    }
+
+    private static void SeedModules(ApplicationModule[] modules, AppDbContext context)
+    {
+        var existingModules = context.ApplicationModules.Include(module => module.Dependencies).ToDictionary(module => module.Id);
+        foreach (var source in modules)
+        {
+            if (!existingModules.TryGetValue(source.Id, out var existing))
+            {
+                existing = new ApplicationModule { Id = source.Id };
+                context.ApplicationModules.Add(existing);
+            }
+
+            existing.ApplicationId = source.ApplicationId;
+            existing.Code = source.Code;
+            existing.Name = source.Name;
+            existing.Description = source.Description;
+            existing.IsMandatory = source.IsMandatory;
+            existing.SortOrder = source.SortOrder;
+
+            existing.Dependencies.RemoveAll(dependency => source.Dependencies.All(wanted => wanted.RequiredModuleId != dependency.RequiredModuleId));
+            existing.Dependencies.AddRange(source.Dependencies
+                .Where(wanted => existing.Dependencies.All(dependency => dependency.RequiredModuleId != wanted.RequiredModuleId))
+                .ToList());
+        }
+        context.SaveChanges();
     }
 
     private static void SeedApplications(ProductApplication[] applications, AppDbContext context)
@@ -85,6 +112,7 @@ public static class ApplicationsSeeder
                 continue;
 
             if (existing.ApplicationId != source.ApplicationId
+                || existing.ModuleId != source.ModuleId
                 || existing.Code != source.Code
                 || existing.Name != source.Name
                 || existing.Description != source.Description
@@ -95,6 +123,7 @@ public static class ApplicationsSeeder
                 || existing.ParentFeatureId != source.ParentFeatureId)
             {
                 existing.ApplicationId = source.ApplicationId;
+                existing.ModuleId = source.ModuleId;
                 existing.ParentFeatureId = source.ParentFeatureId;
                 existing.Code = source.Code;
                 existing.Name = source.Name;

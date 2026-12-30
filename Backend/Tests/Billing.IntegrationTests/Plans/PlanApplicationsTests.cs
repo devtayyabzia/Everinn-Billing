@@ -48,7 +48,7 @@ public class PlanApplicationsTests
             applications = new object[]
             {
                 TimeLinks(Users(ApplicationFeatures.TimeLinksUsersId, quantity: 10, maxExtra: 10, step: 5), Blur()),
-                new { applicationId = Applications.SuitesId, features = new[] { Users(ApplicationFeatures.SuitesUsersId, quantity: 1) } }
+                new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(Users(ApplicationFeatures.SuitesUsersId, quantity: 1)) }
             }
         });
 
@@ -102,12 +102,51 @@ public class PlanApplicationsTests
         var client = new { applicationFeatureId = ApplicationFeatures.SuitesClientManagementId, isEnabled = true };
         var projects = new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 20 };
 
-        using var alone = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = new object[] { users, client } });
-        using var together = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = new object[] { users, projects, client } });
+        using var alone = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, client) });
+        using var together = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, projects, client) });
 
         Assert.Equal(HttpStatusCode.BadRequest, alone.StatusCode);
         Assert.Contains("needs Projects", (await FirstErrorAsync(alone)).GetProperty("message").GetString());
         together.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task TheCatalog_ListsModules_WithWhatTheyNeed()
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+
+        using var response = await admin.GetAsync("/api/admin/plans/catalog");
+
+        var suites = (await DataAsync(response)).EnumerateArray()
+            .Single(application => application.GetProperty("id").GetGuid() == Applications.SuitesId);
+        var modules = suites.GetProperty("modules").EnumerateArray().ToList();
+        Assert.Equal(
+            ["core", "employee_management", "attendance", "recruitment", "work_management", "resource_management", "assets", "payroll"],
+            modules.Select(module => module.GetProperty("code").GetString()));
+        Assert.Equal([true, true, false, false, false, false, false, false], modules.Select(module => module.GetProperty("isMandatory").GetBoolean()));
+        Assert.All(modules.Skip(2), module => Assert.Equal(
+            ApplicationModules.SuitesEmployeeManagementId, Assert.Single(module.GetProperty("requiredModuleIds").EnumerateArray()).GetGuid()));
+        var boards = suites.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("id").GetGuid() == ApplicationFeatures.SuitesBoardsId);
+        Assert.Equal(ApplicationModules.SuitesWorkManagementId, boards.GetProperty("moduleId").GetGuid());
+    }
+
+    [Fact]
+    public async Task APlan_NeedsTheMandatoryModules_AndEveryModuleItIncludesComplete()
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var id = await CreatePlanAsync(admin);
+        var users = Users(ApplicationFeatures.SuitesUsersId, 10);
+        var projects = Users(ApplicationFeatures.SuitesProjectsId, 5);
+
+        using var onlyUsers = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = new[] { users } });
+        using var halfAModule = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, projects) });
+        using var smallest = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, onlyUsers.StatusCode);
+        Assert.Contains("required in every plan", (await FirstErrorAsync(onlyUsers)).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, halfAModule.StatusCode);
+        Assert.Contains("Client Management is part of Work Management", (await FirstErrorAsync(halfAModule)).GetProperty("message").GetString());
+        smallest.EnsureSuccessStatusCode();
     }
 
     [Theory]

@@ -2,7 +2,7 @@ namespace Billing.Application.Config;
 
 /// <summary>
 /// The first system admin, created on startup only when no system user exists yet.
-/// Values come from configuration (appsettings.Development.json locally, environment variables in production).
+/// Values come from configuration (appsettings.json locally, environment variables in production).
 /// </summary>
 public class SeedAdminConfig
 {

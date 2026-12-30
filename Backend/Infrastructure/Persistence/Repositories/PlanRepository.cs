@@ -24,11 +24,24 @@ public sealed class PlanRepository : GenericRepository<BillingPlan>, IPlanReposi
                 Id = application.Id,
                 Code = application.Code,
                 Name = application.Name,
+                Modules = application.Modules
+                    .OrderBy(module => module.SortOrder)
+                    .Select(module => new ApplicationModuleDto
+                    {
+                        Id = module.Id,
+                        Code = module.Code,
+                        Name = module.Name,
+                        Description = module.Description,
+                        IsMandatory = module.IsMandatory,
+                        RequiredModuleIds = module.Dependencies.Select(dependency => dependency.RequiredModuleId).ToList()
+                    })
+                    .ToList(),
                 Features = application.Features
                     .OrderBy(feature => feature.SortOrder).ThenBy(feature => feature.Name)
                     .Select(feature => new PlanCatalogFeatureDto
                     {
                         Id = feature.Id,
+                        ModuleId = feature.ModuleId,
                         Code = feature.Code,
                         Name = feature.Name,
                         Description = feature.Description,

@@ -469,12 +469,6 @@ public sealed class PlanService
                 throw ApplicationsStepError($"Each feature of {application.Name} can be listed only once.");
 
             var features = application.Features.ToDictionary(feature => feature.Id);
-            foreach (var mandatory in application.Features.Where(feature => feature.IsMandatory))
-            {
-                if (!wanted.Features.Any(feature => feature.ApplicationFeatureId == mandatory.Id && feature.IsEnabled))
-                    throw ApplicationsStepError($"{mandatory.Name} is required in every plan that includes {application.Name}.");
-            }
-
             foreach (var wantedFeature in wanted.Features)
             {
                 if (!features.TryGetValue(wantedFeature.ApplicationFeatureId, out var feature))
@@ -488,6 +482,10 @@ public sealed class PlanService
                 }
                 ValidateFeature(application, feature, wantedFeature);
             }
+
+            var enabled = wanted.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeatureId).ToList();
+            if (PlanModules.FindProblems(application, enabled) is [var problem, ..])
+                throw ApplicationsStepError(problem);
         }
     }
 
