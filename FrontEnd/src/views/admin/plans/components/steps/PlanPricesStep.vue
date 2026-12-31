@@ -10,13 +10,20 @@ import FieldError from '@/components/form/FieldError.vue'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/date'
 import { formatMoney } from '@/lib/format'
-import { extraFeatures, fieldId, priceChanged } from '../../planForm'
+import { extraFeatures, fieldId, includedModules, includedUsers, priceChanged, priceTotal } from '../../planForm'
 
 const props = defineProps<{ errors: FormErrors, regions: Region[], published: boolean, readonly: boolean, canSwitch: boolean }>()
 const emit = defineEmits<{ switchOff: [price: PriceForm], switchOn: [price: PriceForm] }>()
 const form = defineModel<PlanForm>('form', { required: true })
 
 const extras = computed(() => extraFeatures(form.value))
+const modules = computed(() => includedModules(form.value))
+const perSeat = computed(() => form.value.seatBillingModel === 'PerSeat')
+const period = computed(() => form.value.interval === 'Monthly' ? 'per month' : 'per year')
+const totalText = computed(() => {
+  const users = includedUsers(form.value)
+  return perSeat.value ? `${period.value} for ${users} ${users === 1 ? 'user' : 'users'}` : period.value
+})
 const usable = (gateway: RegionGatewaySummary) => gateway.isEnabled && gateway.gatewayIsActive
 const priceFor = (regionId: string, gatewayId: string) =>
   form.value.prices.find(price => price.regionId === regionId && price.gatewayId === gatewayId)
@@ -43,7 +50,7 @@ function add(region: Region, gateway: RegionGatewaySummary) {
     regionId: region.id,
     gatewayId: gateway.gatewayId,
     isActive: true,
-    amount: '',
+    modules: Object.fromEntries(modules.value.map(item => [item.module.id, ''])),
     extras: Object.fromEntries(extras.value.map(item => [item.feature.applicationFeatureId, ''])),
     earlier: [],
   })
@@ -55,20 +62,18 @@ function remove(price: PriceForm) {
 const canRemove = (price: PriceForm) => !props.readonly && (!props.published || price.priceId === undefined)
 const locked = (price: PriceForm) => props.readonly || (props.published && !price.isActive)
 const lines = (region: Region, price: PriceForm) => [
-  {
-    id: fieldId.price(region.id, price.gatewayId),
-    label: 'Plan price',
-    sub: form.value.interval === 'Monthly' ? 'per month' : 'per year',
-    main: true,
-    changed: price.savedAmount !== undefined && Number(price.amount) !== Number(price.savedAmount),
-    get: () => price.amount,
-    set: (value: string) => { price.amount = value },
-  },
+  ...modules.value.map(({ module, label }) => ({
+    id: fieldId.module(region.id, price.gatewayId, module.id),
+    label,
+    sub: perSeat.value ? `each user, ${period.value}` : period.value,
+    changed: price.savedModules !== undefined && Number(price.modules[module.id] || NaN) !== Number(price.savedModules[module.id] || NaN),
+    get: () => price.modules[module.id] ?? '',
+    set: (value: string) => { price.modules[module.id] = value },
+  })),
   ...extras.value.map(({ applicationName, feature }) => ({
     id: fieldId.extra(region.id, price.gatewayId, feature.applicationFeatureId),
     label: `${applicationName}, extra ${feature.name.toLowerCase()}`,
     sub: Number(feature.step) > 1 ? `a pack of ${feature.step}${feature.unitLabel ? ` ${feature.unitLabel}` : ''}` : 'each',
-    main: false,
     changed: price.savedExtras !== undefined
       && Number(price.extras[feature.applicationFeatureId] ?? '') !== Number(price.savedExtras[feature.applicationFeatureId] ?? NaN),
     get: () => price.extras[feature.applicationFeatureId] ?? '',
@@ -83,7 +88,7 @@ const earlierText = (region: Region, price: PriceForm) => `Earlier: ${price.earl
 <template>
   <div class="flex flex-col gap-3.5">
     <p class="m-0 text-[13px] text-muted-foreground">
-      One price for each gateway in a region, in the region’s currency, with a price for every extra. Regions and their
+      One price for each gateway in a region, in the region’s currency, made up of a price for every module. 0 is fine for modules that cost nothing. Regions and their
       gateways come from Regions. A renewal uses the region’s online gateway first, then Cash, then the default region.
       <template v-if="published">A changed amount is saved as a new price; the old one stays in the history.</template>
     </p>
@@ -121,9 +126,9 @@ const earlierText = (region: Region, price: PriceForm) => `Earlier: ${price.earl
           <div
             v-for="line in lines(block.region, price)"
             :key="line.id"
-            :class="['flex min-h-11 items-center justify-between gap-3 text-sm', line.main && 'mb-0.5 border-b pb-1.5']"
+            class="flex min-h-11 items-center justify-between gap-3 text-sm"
           >
-            <span :class="['flex min-w-0 flex-col gap-px', line.main && 'font-medium']">
+            <span class="flex min-w-0 flex-col gap-px">
               <label :for="line.id">{{ line.label }}</label>
               <span class="text-xs font-normal text-muted-foreground">{{ line.sub }}</span>
             </span>
@@ -139,15 +144,22 @@ const earlierText = (region: Region, price: PriceForm) => `Earlier: ${price.earl
                 :aria-invalid="errors[line.id] ? 'true' : undefined"
                 :aria-describedby="errors[line.id] ? `${line.id}-error` : undefined"
                 class="w-39 shrink-0"
-                :data-test="line.main ? `price-amount-${block.region.name}-${gateway.name}` : undefined"
                 @update:model-value="line.set"
               />
               <FieldError v-if="errors[line.id]" :id="`${line.id}-error`" class="justify-end text-xs">{{ errors[line.id] }}</FieldError>
             </span>
           </div>
 
+          <div class="flex min-h-11 items-center justify-between gap-3 border-t pt-1.5 text-sm font-medium" :data-test="`price-total-${block.region.name}-${gateway.name}`">
+            <span class="flex flex-col gap-px">
+              Plan price
+              <span class="text-xs font-normal text-muted-foreground">{{ totalText }}</span>
+            </span>
+            <span class="tabular-nums">{{ formatMoney(priceTotal(form, price), block.region.currency) }}</span>
+          </div>
+
           <div v-if="published && priceChanged(form, price)" class="rounded-lg border border-dashed px-2.5 py-2 text-xs leading-normal text-muted-foreground">
-            Saving replaces {{ formatMoney(price.savedAmount ?? 0, block.region.currency) }} with {{ formatMoney(price.amount || 0, block.region.currency) }} for new subscriptions and renewals.
+            Saving replaces {{ formatMoney(price.savedAmount ?? 0, block.region.currency) }} with {{ formatMoney(priceTotal(form, price), block.region.currency) }} for new subscriptions and renewals.
             Running subscriptions keep the old price until they renew.
           </div>
           <span v-if="price.earlier.length" class="text-xs text-muted-foreground">{{ earlierText(block.region, price) }}</span>

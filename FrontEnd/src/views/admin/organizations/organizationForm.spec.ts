@@ -1,6 +1,6 @@
 import type { PlanOption } from '@/services/organizations'
 import { describe, expect, it } from 'vitest'
-import { emptyForm, estimateFirstInvoice, nextStart, toDateOnly, toRequest, validateStep } from './organizationForm'
+import { emptyForm, estimateFirstInvoice, nextStart, toDateOnly, toRequest, validateStep, moreText } from './organizationForm'
 
 function plan(overrides: Partial<PlanOption> = {}): PlanOption {
   return {
@@ -107,5 +107,12 @@ describe('toRequest', () => {
     expect(request.address).toBeNull()
     expect(request.owner).toEqual({ firstName: 'Sara', lastName: 'Khan', email: 'sara@indus.pk' })
     expect(request.extras).toEqual([{ applicationFeatureId: 'users', quantity: 5 }])
+  })
+})
+
+describe('moreText', () => {
+  it('gives the number, or says there is no limit without a cap', () => {
+    expect(moreText(5)).toBe('up to 5 more')
+    expect(moreText(100_000)).toBe('as many as you like')
   })
 })

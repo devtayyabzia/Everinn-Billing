@@ -28,6 +28,7 @@ public sealed class PlanPriceDto
     public Guid GatewayId { get; set; }
     public string GatewayName { get; set; } = string.Empty;
     public Currency Currency { get; set; }
+    /// <summary>For one period with the included seats, worked out from the module prices.</summary>
     public decimal Amount { get; set; }
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -38,7 +39,16 @@ public sealed class PlanPriceDto
 
     // A newer row replaced this one, so it can't be switched on again.
     public bool IsReplaced { get; set; }
+    /// <summary>Per seat in a per-seat plan, for the whole plan in a bundle.</summary>
+    public List<PlanPriceModuleDto> Modules { get; set; } = [];
     public List<PlanPriceExtraDto> Extras { get; set; } = [];
+}
+
+public sealed class PlanPriceModuleDto
+{
+    public Guid ModuleId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
 }
 
 public sealed class PlanPriceExtraDto
@@ -93,11 +103,32 @@ public sealed class SavePlanPricesRequest
     public uint? RowVersion { get; set; }
 }
 
-public class SavePlanPriceRequest
+/// <summary>The amounts an admin enters. The plan's total is worked out from them.</summary>
+public interface IPlanPriceAmounts
+{
+    decimal Amount { get; }
+    List<SavePlanPriceModuleRequest>? Modules { get; }
+    List<SavePlanPriceExtraRequest> Extras { get; }
+}
+
+public sealed class SavePlanPriceModuleRequest
+{
+    public Guid ModuleId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public class SavePlanPriceRequest : IPlanPriceAmounts
 {
     public Guid RegionId { get; set; }
     public Guid GatewayId { get; set; }
+
+    /// <summary>Used only when Modules is left out, which a plan with a single module allows: the price of that module.</summary>
     public decimal Amount { get; set; }
+
+    /// <summary>One price for every module in the plan: per seat in a per-seat plan, for the whole plan in a bundle.</summary>
+    public List<SavePlanPriceModuleRequest>? Modules { get; set; }
+
+    /// <summary>The extra-user prices of a bundle. A per-seat plan takes none: another seat costs the same as the first.</summary>
     public List<SavePlanPriceExtraRequest> Extras { get; set; } = [];
 }
 
@@ -108,9 +139,10 @@ public sealed class AddPlanPriceRequest : SavePlanPriceRequest
 }
 
 /// <summary>New amounts for a price of a published plan. The old row is kept, switched off.</summary>
-public sealed class ChangePlanPriceRequest
+public sealed class ChangePlanPriceRequest : IPlanPriceAmounts
 {
     public decimal Amount { get; set; }
+    public List<SavePlanPriceModuleRequest>? Modules { get; set; }
     public List<SavePlanPriceExtraRequest> Extras { get; set; } = [];
     public uint? RowVersion { get; set; }
 }

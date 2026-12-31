@@ -66,6 +66,7 @@ public class AppDbContext : DbContext
     public DbSet<BillingPlanApplication> BillingPlanApplications => Set<BillingPlanApplication>();
     public DbSet<BillingPlanFeature> BillingPlanFeatures => Set<BillingPlanFeature>();
     public DbSet<BillingPlanPrice> BillingPlanPrices => Set<BillingPlanPrice>();
+    public DbSet<BillingPlanPriceModule> BillingPlanPriceModules => Set<BillingPlanPriceModule>();
     public DbSet<BillingPlanPriceFeatureExtra> BillingPlanPriceFeatureExtras => Set<BillingPlanPriceFeatureExtra>();
 
     #endregion
@@ -479,6 +480,20 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<BillingPlanPrice>()
             .Property(price => price.Amount)
             .HasPrecision(18, 2);
+        modelBuilder.Entity<BillingPlanPriceModule>(module =>
+        {
+            module.HasIndex(entity => new { entity.BillingPlanPriceId, entity.ModuleId }).IsUnique();
+            module.Property(entity => entity.Amount).HasPrecision(18, 2);
+            module.ToTable(table => table.HasCheckConstraint("CK_BillingPlanPriceModules_Amount", "\"Amount\" >= 0"));
+            module.HasOne(entity => entity.Price)
+                .WithMany(price => price.Modules)
+                .HasForeignKey(entity => entity.BillingPlanPriceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            module.HasOne(entity => entity.Module)
+                .WithMany()
+                .HasForeignKey(entity => entity.ModuleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<BillingPlanPrice>()
             .HasOne(price => price.Region)
             .WithMany()

@@ -8,7 +8,8 @@ namespace Billing.WebApi.Seeders;
 
 /// <summary>
 /// Switches on the mandatory features that plans and current subscriptions lack, so a mandatory feature added to a module
-/// in code reaches everyone who already has that module. It only switches features on, and never changes a price or a limit.
+/// in code reaches everyone who already has that module. It only switches features on, and never changes a total or a limit.
+/// Then gives a price to modules that plan prices lack, without changing what any plan costs.
 /// Runs after the applications seeder.
 /// </summary>
 public static class PlanModulesSeeder
@@ -74,6 +75,42 @@ public static class PlanModulesSeeder
             }
         }
 
+        context.SaveChanges();
+        AddModulePrices(context);
+    }
+
+    // A price from before modules had prices keeps its whole amount on one module, for an admin to divide. A module that
+    // reached a published plan later costs 0 there; a draft is left for the admin, because publishing asks for the price.
+    private static void AddModulePrices(AppDbContext context)
+    {
+        var versions = context.BillingPlanVersions.AsSplitQuery()
+            .Include(version => version.Applications).ThenInclude(application => application.Features).ThenInclude(feature => feature.ApplicationFeature)
+            .Include(version => version.Prices).ThenInclude(price => price.Modules)
+            .Where(version => !version.Plan.IsUnrestricted)
+            .ToList();
+        foreach (var version in versions)
+        {
+            var included = version.Applications
+                .OrderBy(application => application.SortOrder)
+                .SelectMany(application => application.Features
+                    .Where(feature => feature.IsEnabled)
+                    .OrderByDescending(feature => feature.ApplicationFeature.Code == ApplicationFeatures.UsersCode)
+                    .Select(feature => feature.ApplicationFeature.ModuleId))
+                .Distinct()
+                .ToList();
+            foreach (var price in version.Prices)
+            {
+                var fromBeforeModules = price.Modules.Count == 0 && price.Amount > 0;
+                if (!fromBeforeModules && version.Status == BillingPlanVersionStatus.Draft)
+                    continue;
+                foreach (var moduleId in included.Where(id => price.Modules.All(module => module.ModuleId != id)).ToList())
+                    price.Modules.Add(new BillingPlanPriceModule
+                    {
+                        ModuleId = moduleId,
+                        Amount = fromBeforeModules && moduleId == included[0] ? price.Amount : 0
+                    });
+            }
+        }
         context.SaveChanges();
     }
 

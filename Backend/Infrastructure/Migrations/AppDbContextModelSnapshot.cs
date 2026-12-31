@@ -946,6 +946,35 @@ namespace Billing.Infrastructure.Migrations
                     b.ToTable("BillingPlanPriceFeatureExtras");
                 });
 
+            modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanPriceModule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("BillingPlanPriceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ModuleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModuleId");
+
+                    b.HasIndex("BillingPlanPriceId", "ModuleId")
+                        .IsUnique();
+
+                    b.ToTable("BillingPlanPriceModules", t =>
+                        {
+                            t.HasCheckConstraint("CK_BillingPlanPriceModules_Amount", "\"Amount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2810,6 +2839,25 @@ namespace Billing.Infrastructure.Migrations
                     b.Navigation("Price");
                 });
 
+            modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanPriceModule", b =>
+                {
+                    b.HasOne("Billing.Core.Domain.Entities.Billing.BillingPlanPrice", "Price")
+                        .WithMany("Modules")
+                        .HasForeignKey("BillingPlanPriceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Billing.Core.Domain.Entities.ApplicationModule", "Module")
+                        .WithMany()
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Module");
+
+                    b.Navigation("Price");
+                });
+
             modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanVersion", b =>
                 {
                     b.HasOne("Billing.Core.Domain.Entities.Billing.BillingPlan", "Plan")
@@ -3300,6 +3348,8 @@ namespace Billing.Infrastructure.Migrations
             modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanPrice", b =>
                 {
                     b.Navigation("FeatureExtras");
+
+                    b.Navigation("Modules");
                 });
 
             modelBuilder.Entity("Billing.Core.Domain.Entities.Billing.BillingPlanVersion", b =>

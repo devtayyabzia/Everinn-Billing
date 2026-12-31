@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDateTime } from '@/lib/date'
 import { pageError } from '@/lib/forms'
+import { isUncapped } from '@/lib/seats'
 import { getSuitesUsage, syncSuites } from '@/services/organizations'
 
 /** Every application, in the plan or not, with its link to the application and, for a linked Company Suits, its usage. */
@@ -113,7 +114,7 @@ async function syncNow() {
           <li v-for="feature in usage.features" :key="feature.applicationFeatureId" class="flex flex-col gap-1.5">
             <span class="flex justify-between gap-2"><span class="font-medium">{{ feature.name }}</span><span class="tabular-nums">{{ limitText(feature) }}</span></span>
             <span class="h-1.5 overflow-hidden rounded-full bg-muted"><span class="block h-full rounded-full bg-foreground" :style="{ width: `${percent(feature)}%` }" /></span>
-            <span v-if="feature.max != null && feature.max !== feature.included" class="text-xs text-muted-foreground">Up to {{ feature.max }} with extras</span>
+            <span v-if="feature.max != null && feature.max !== feature.included" class="text-xs text-muted-foreground">{{ isUncapped(feature.max - (feature.included ?? 0)) ? 'No cap' : `Up to ${feature.max} with extras` }}</span>
           </li>
         </ul>
       </template>

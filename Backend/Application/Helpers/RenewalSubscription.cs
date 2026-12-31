@@ -46,7 +46,7 @@ public static class RenewalSubscription
         var refreshed = SubscriptionPlanCopy.Refresh(subscription, version, price, plan.Interval, applications);
 
         var invoiceId = Guid.NewGuid();
-        var lines = new List<BillingInvoiceLine> { PlanLine(subscription, invoiceId, plan, price, terms) };
+        var lines = new List<BillingInvoiceLine> { PlanLine(subscription, invoiceId, plan, version, applications, price, terms) };
         var adjustments = new List<TenantFeatureAdjustment>();
         foreach (var charge in charges)
         {
@@ -102,13 +102,15 @@ public static class RenewalSubscription
         return charges;
     }
 
-    private static BillingInvoiceLine PlanLine(TenantSubscription subscription, Guid invoiceId, BillingPlan plan, BillingPlanPrice price, RenewalTerms terms) => new()
+    private static BillingInvoiceLine PlanLine(
+        TenantSubscription subscription, Guid invoiceId, BillingPlan plan, BillingPlanVersion version,
+        IReadOnlyCollection<ProductApplication> applications, BillingPlanPrice price, RenewalTerms terms) => new()
     {
         Id = Guid.NewGuid(),
         TenantId = subscription.TenantId,
         BillingInvoiceId = invoiceId,
         LineType = InvoiceLineType.Plan,
-        Description = $"{plan.Name} plan, {(plan.Interval == BillingInterval.Yearly ? "1 year" : "1 month")}",
+        Description = SubscriptionPlanCopy.PlanLineDescription(plan, version, applications),
         Quantity = 1,
         UnitAmount = price.Amount,
         LineTotal = BillingPricing.LineAmount(1, price.Amount, price.Currency),

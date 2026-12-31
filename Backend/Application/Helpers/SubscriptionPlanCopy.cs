@@ -23,6 +23,23 @@ public static class SubscriptionPlanCopy
         return $"{description}, {packs} {(packs == 1 ? "pack" : "packs")} of {step}";
     }
 
+    /// <summary>"Growth plan, 1 month"; a per-seat plan also says how many seats the amount covers.</summary>
+    public static string PlanLineDescription(BillingPlan plan, BillingPlanVersion version, IReadOnlyCollection<ProductApplication> applications)
+    {
+        var description = $"{plan.Name} plan, {(plan.Interval == BillingInterval.Yearly ? "1 year" : "1 month")}";
+        if (version.SeatBillingModel != SeatBillingModel.PerSeat)
+            return description;
+
+        var seats = version.Applications.OrderBy(item => item.SortOrder).Select(planApplication =>
+        {
+            var application = applications.First(item => item.Id == planApplication.ApplicationId);
+            var usersId = application.Features.First(feature => feature.Code == ApplicationFeatures.UsersCode).Id;
+            var count = planApplication.Features.FirstOrDefault(feature => feature.ApplicationFeatureId == usersId)?.Quantity ?? 0;
+            return $"{count} {application.Name} {(count == 1 ? "user" : "users")}";
+        });
+        return $"{description}, {string.Join(" and ", seats)}";
+    }
+
     // One row per feature of every application in the plan; features the plan leaves out are copied switched off.
     public static List<SubscriptionPlanFeature> CopyApplications(
         TenantSubscription subscription, BillingPlanVersion version, IReadOnlyCollection<ProductApplication> applications)

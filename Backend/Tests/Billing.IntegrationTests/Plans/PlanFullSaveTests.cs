@@ -145,7 +145,7 @@ public class PlanFullSaveTests
         name,
         interval = "Monthly",
         isPublic = true,
-        currentVersion = new { trialDays = 14, seatBillingModel = "PerSeat", applications, prices }
+        currentVersion = new { trialDays = 14, seatBillingModel = "SeatBundle", applications, prices }
     };
 
     private static object[] TimeLinks(int usersQuantity = 10) =>

@@ -63,12 +63,17 @@ public sealed class PlanSpecification : BaseSpecification<BillingPlan>
                 .Include(plan => plan.Versions.Where(version => version.IsCurrent))
                     .ThenInclude(version => version.Applications)
                         .ThenInclude(planApplication => planApplication.Features)
-                            .ThenInclude(feature => feature.ApplicationFeature);
+                            .ThenInclude(feature => feature.ApplicationFeature)
+                                .ThenInclude(feature => feature.Module);
         if (IncludePrices)
             query = query
                 .Include(plan => plan.Versions.Where(version => version.IsCurrent))
                     .ThenInclude(version => version.Prices)
                         .ThenInclude(price => price.FeatureExtras)
+                .Include(plan => plan.Versions.Where(version => version.IsCurrent))
+                    .ThenInclude(version => version.Prices)
+                        .ThenInclude(price => price.Modules)
+                            .ThenInclude(module => module.Module)
                 .Include(plan => plan.Versions.Where(version => version.IsCurrent))
                     .ThenInclude(version => version.Prices)
                         .ThenInclude(price => price.Region)

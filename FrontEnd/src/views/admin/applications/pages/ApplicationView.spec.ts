@@ -18,11 +18,11 @@ vi.mock('@/services/applications', () => ({
 }))
 
 function feature(overrides: Partial<ApplicationFeature> = {}): ApplicationFeature {
-  return { id: 'users', code: 'users', name: 'Users', description: '', kind: 'Quota', unitLabel: 'user', isMandatory: false, isDisabled: false, ...overrides }
+  return { id: 'users', code: 'users', name: 'Users', description: '', kind: 'Quota', unitLabel: 'user', moduleId: 'core', isMandatory: false, canBeDisabled: true, isDisabled: false, ...overrides }
 }
 
 function details(features: ApplicationFeature[]): ApplicationDetails {
-  return { id: 'suites', code: 'suites', name: 'Suites', description: 'Office suite', isActive: true, features }
+  return { id: 'suites', code: 'suites', name: 'Suites', description: 'Office suite', isActive: true, modules: [{ id: 'core', code: 'core', name: 'Core', description: '', isMandatory: true, requiredModuleIds: [] }], features }
 }
 
 async function mountView(permissions: string[]) {
@@ -60,13 +60,14 @@ describe('ApplicationView', () => {
     document.body.innerHTML = ''
   })
 
-  it('offers Disable only for features that are not mandatory', async () => {
-    getApplication.mockResolvedValue(details([feature({ isMandatory: true }), feature({ id: 'export', code: 'export', name: 'Export', kind: 'Boolean' })]))
+  it('offers Disable for every feature the server lets it, must-have ones too', async () => {
+    getApplication.mockResolvedValue(details([feature({ isMandatory: true, canBeDisabled: false }), feature({ id: 'export', code: 'export', name: 'Export', kind: 'Boolean', isMandatory: true })]))
 
     const view = await mountView(all)
 
     expect(view.find('[data-test="disable-users"]').exists()).toBe(false)
     expect(view.find('[data-test="disable-export"]').exists()).toBe(true)
+    expect(view.find('[data-test="feature-export"]').text()).toContain('Core')
     expect(view.find('[data-test="disabled-summary"]').exists()).toBe(false)
   })
 

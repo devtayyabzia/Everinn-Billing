@@ -60,13 +60,16 @@ function offBy(feature: ApplicationFeature) {
 
 const features = computed(() => (application.value?.features ?? []).map(feature => ({
   ...feature,
+  moduleName: application.value!.modules.length > 1 || application.value!.modules[0]?.name !== 'App'
+    ? application.value!.modules.find(module => module.id === feature.moduleId)?.name
+    : undefined,
   offByParent: offBy(feature),
   isOff: feature.isDisabled || !!offBy(feature),
   statusText: feature.isDisabled ? 'Disabled' : offBy(feature) ? 'Off' : 'Enabled',
   kindText: feature.kind === 'Quota' ? `Limit in ${plural(feature.unitLabel)}` : 'On or off',
   untilText: feature.disabledUntil ? `Until ${formatDateTime(feature.disabledUntil)}` : 'Until someone enables it',
   byText: feature.disabledByName ? `By ${feature.disabledByName}, ${formatDateTime(feature.disabledAt)}` : `Since ${formatDateTime(feature.disabledAt)}`,
-  canDisable: canDisable.value && !feature.isDisabled && !feature.isMandatory && !offBy(feature),
+  canDisable: canDisable.value && !feature.isDisabled && feature.canBeDisabled && !offBy(feature),
   canEnable: canDisable.value && feature.isDisabled,
 })))
 const disabled = computed(() => features.value.filter(feature => feature.isOff))
@@ -168,8 +171,9 @@ const { TableColumn, TableActions } = tableColumns<(typeof features.value)[numbe
             <div :class="['relative flex flex-col gap-0.5', row.parentFeatureId && ['ml-7', childConnector]]" :data-test="`feature-${row.code}`">
               <span class="flex items-center gap-2 font-medium">
                 {{ row.name }}
-                <LabelCapsule v-if="row.isMandatory">Required</LabelCapsule>
+                <LabelCapsule v-if="row.isMandatory">Must have</LabelCapsule>
               </span>
+              <span v-if="row.moduleName" class="text-[13px] text-muted-foreground">{{ row.moduleName }}</span>
               <span class="max-w-60 text-[13px] leading-snug whitespace-normal text-muted-foreground">{{ row.description }}</span>
             </div>
           </template>
@@ -209,12 +213,12 @@ const { TableColumn, TableActions } = tableColumns<(typeof features.value)[numbe
             <div class="flex items-center gap-2.5">
               <span class="flex flex-1 flex-wrap items-center gap-2 font-medium">
                 {{ row.name }}
-                <LabelCapsule v-if="row.isMandatory">Required</LabelCapsule>
+                <LabelCapsule v-if="row.isMandatory">Must have</LabelCapsule>
               </span>
               <StatusCapsule :on="!row.isOff">{{ row.statusText }}</StatusCapsule>
             </div>
             <span v-if="!row.isDisabled && row.offByParent" class="text-[13px] text-muted-foreground">Off because {{ row.offByParent }} is off</span>
-            <span class="text-[13px] leading-snug text-muted-foreground">{{ row.kindText }}. {{ row.description }}</span>
+            <span class="text-[13px] leading-snug text-muted-foreground">{{ row.moduleName ? `${row.moduleName}. ` : '' }}{{ row.kindText }}. {{ row.description }}</span>
             <div v-if="row.isDisabled" class="flex flex-col gap-0.5 text-sm">
               <span class="font-medium">{{ row.disabledReason }}</span>
               <span class="text-[13px] text-muted-foreground">{{ row.untilText }}</span>
@@ -239,7 +243,7 @@ const { TableColumn, TableActions } = tableColumns<(typeof features.value)[numbe
       <CardFooter class="border-t border-line-soft py-3">
         <span class="text-[13px] text-muted-foreground" data-test="features-footer">
           {{ canDisable
-            ? `Required features are in every plan of ${application.name}, so they can't be disabled.`
+            ? 'Must-have features are in every plan that includes their module. Users can\'t be disabled.'
             : 'You can view features. Disabling them needs the Disable features permission.' }}
         </span>
       </CardFooter>

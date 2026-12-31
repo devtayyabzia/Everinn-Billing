@@ -8,7 +8,7 @@ vi.mock('@/services/applications', () => ({
   getFeatureHistory: (...args: unknown[]) => getFeatureHistory(...args),
 }))
 
-const feature: ApplicationFeature = { id: 'export', code: 'export', name: 'Export', description: '', kind: 'Boolean', unitLabel: '', isMandatory: false, isDisabled: false }
+const feature: ApplicationFeature = { id: 'export', code: 'export', name: 'Export', description: '', kind: 'Boolean', unitLabel: '', moduleId: 'core', isMandatory: false, canBeDisabled: true, isDisabled: false }
 
 describe('FeatureHistoryDialog', () => {
   beforeEach(() => {

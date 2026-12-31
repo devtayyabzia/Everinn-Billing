@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/card'
 import { formatDate, formatDateTime } from '@/lib/date'
 import { pageError as pageMessage } from '@/lib/forms'
 import { Permissions } from '@/lib/permissions'
+import { isUncapped } from '@/lib/seats'
 import {
   cancelScheduledPublish,
   deletePlan,
@@ -36,7 +37,7 @@ import PriceAmountsDialog from '../components/dialogs/PriceAmountsDialog.vue'
 import PriceSwitchOffDialog from '../components/dialogs/PriceSwitchOffDialog.vue'
 import SchedulePublishDialog from '../components/dialogs/SchedulePublishDialog.vue'
 import SwitchPlanOffDialog from '../components/dialogs/SwitchPlanOffDialog.vue'
-import { stepFromCheck } from '../planForm'
+import { moduleLabel, stepFromCheck } from '../planForm'
 
 /** One plan, read-only, with its actions: publish, switch off or on, prices changed one at a time, delete a draft. */
 const props = defineProps<{ id: string }>()
@@ -97,8 +98,8 @@ const details = computed(() => {
       ['Interval', value.interval],
       ['Free trial', trial ? `${trial} days, once per organization` : 'No trial'],
       ['How users are sold', value.currentVersion.seatBillingModel === 'PerSeat'
-        ? 'Per seat: priced by the user, the included users are the minimum paid for'
-        : 'Bundle: a set number of users, more added in packs'],
+        ? 'Per seat: every user costs the module prices, and the included users are the fewest paid for'
+        : 'Bundle: one price with a set number of users in it'],
     ] },
   ]
 })
@@ -109,14 +110,22 @@ function included(feature: PlanFeature) {
   return String(feature.quantity ?? 0)
 }
 function extrasText(feature: PlanFeature) {
-  if (feature.kind === 'Boolean' || feature.isUnlimited) return '—'
-  if (!feature.maxAdditionalQuantity) return 'No extras'
-  return `Packs of ${feature.additionalQuantityStep}, up to ${feature.maxAdditionalQuantity} more`
+  if (feature.code !== 'users' || feature.isUnlimited) return ''
+  if (plan.value?.currentVersion.seatBillingModel === 'PerSeat')
+    return isUncapped(feature.maxAdditionalQuantity) ? 'No cap' : `Cap of ${(feature.quantity ?? 0) + feature.maxAdditionalQuantity} users`
+  if (!feature.maxAdditionalQuantity) return 'No more can be bought'
+  const packs = feature.additionalQuantityStep > 1 ? `, in packs of ${feature.additionalQuantityStep}` : ''
+  return `Up to ${feature.maxAdditionalQuantity} more${packs}`
 }
 const applications = computed(() => (plan.value?.currentVersion.applications ?? []).map(application => ({
   ...application,
   features: application.features.filter(feature => feature.isEnabled),
 })))
+const modulesOf = (features: PlanFeature[]) => [...new Map(features.map(feature => [feature.moduleId, feature.moduleName]))]
+  .map(([id, name]) => ({ id, name, features: features.filter(feature => feature.moduleId === id) }))
+/** What every price of the plan needs an amount for. */
+const planModules = computed(() => applications.value.flatMap(application => modulesOf(application.features)
+  .map(module => ({ id: module.id, label: moduleLabel(application.name, module.name, applications.value.length) }))))
 
 const gatewayKinds = computed(() => Object.fromEntries((prices.value?.regions ?? [])
   .flatMap(region => region.gateways)
@@ -415,14 +424,17 @@ const problemsShown = computed(() => publishTried.value && !published.value && !
                 <tr class="text-left text-xs text-muted-foreground">
                   <th class="border-t px-4 py-2 font-medium">Feature</th>
                   <th class="border-t px-4 py-2 text-right font-medium">Included</th>
-                  <th class="hidden border-t px-4 py-2 font-medium md:table-cell">Extras</th>
+                  <th class="hidden border-t px-4 py-2 font-medium md:table-cell">More users</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr v-for="feature in application.features" :key="feature.applicationFeatureId">
+              <tbody v-for="(module, index) in modulesOf(application.features)" :key="module.id">
+                <tr v-if="index || module.name !== 'App'">
+                  <th colspan="3" scope="rowgroup" class="border-t bg-muted px-4 py-2 text-left font-semibold" :data-test="`module-${module.name}`">{{ module.name }}</th>
+                </tr>
+                <tr v-for="feature in module.features" :key="feature.applicationFeatureId">
                   <td class="border-t px-4 py-2.5">
                     {{ feature.name }}
-                    <LabelCapsule v-if="feature.isMandatory" class="ml-1.5">Always included</LabelCapsule>
+                    <LabelCapsule v-if="feature.isMandatory" class="ml-1.5">Comes with the module</LabelCapsule>
                   </td>
                   <td class="border-t px-4 py-2.5 text-right tabular-nums">{{ included(feature) }}</td>
                   <td class="hidden border-t px-4 py-2.5 text-muted-foreground md:table-cell">{{ extrasText(feature) }}</td>
@@ -445,6 +457,8 @@ const problemsShown = computed(() => publishTried.value && !published.value && !
             :all-prices="prices.prices"
             :missing="editablePrices ? block.missing : []"
             :extra-features="prices.extraFeatures"
+            :modules="planModules"
+            :seat-model="plan.currentVersion.seatBillingModel"
             :interval="plan.interval"
             :published="published"
             :editable="editablePrices"
@@ -472,6 +486,8 @@ const problemsShown = computed(() => publishTried.value && !published.value && !
         :row-version="plan.rowVersion"
         :info="prices"
         :interval="plan.interval"
+        :seat-model="plan.currentVersion.seatBillingModel"
+        :modules="planModules"
         :price="priceDialog?.price ?? null"
         :region-id="priceDialog?.regionId ?? null"
         :gateway-id="priceDialog?.gatewayId ?? null"

@@ -13,15 +13,15 @@ A feature is a limit or a switch on an application. The same feature moves throu
 | 3 | `SubscriptionPlanFeature` | The copy frozen on the running subscription. Later plan edits do not change it until renewal. |
 | 4 | `TenantFeatureAdjustment` | Extra packs bought on top of the included quantity. They stay pending until the invoice is paid. |
 
-The purchased limit is the included quantity plus the active extras. Live usage in Suites, TimeLinks, or Mattermost is not counted yet, so a plan is not refused for being too small.
+The purchased limit is the included quantity plus the active extras. Live usage in Suites, TimeLinks, or TeamLinks is not counted yet, so a plan is not refused for being too small.
 
-Quota features bill extras in whole packs (`AdditionalQuantityStep`), up to `MaxAdditionalQuantity`. The plan price is one line for the included quantity. Extras are a second line: packs × extra unit price. On/off features have no quantity and no extra price.
+Only extra **users** are sold, in packs of `AdditionalQuantityStep` up to `MaxAdditionalQuantity`; other counted features are a fixed number or unlimited. The plan price is one line for the included quantity, worked out from the module prices. Extra users are a second line: packs × extra price. In a per-seat plan an extra user costs the module prices again, so it has no price of its own. See "Seats" in the Roadmap.
 
 Code: `Backend/Core/Domain/Entities/Application/ApplicationFeatures.cs`, `Backend/Core/Domain/Billing/BillingPricing.cs`, `Backend/Application/Helpers/SubscriptionPlanCopy.cs`, `Backend/Application/Helpers/FirstSubscription.cs`, `Backend/Application/Helpers/RenewalSubscription.cs`.
 
 ## Modules (2026-12-30)
 
-Every feature belongs to one module of its application. Suites has eight modules. TimeLinks and Mattermost have a single one, **App**.
+Every feature belongs to one module of its application. Suites has eight modules. TimeLinks and TeamLinks have a single one, **App**.
 
 - A plan includes a module when any of the module's features is on. There is no separate plan or subscription row for a module.
 - `IsMandatory` on a module: every plan with the application includes it. For Suites these are Core and Employee Management.
@@ -44,7 +44,7 @@ The lists below are `Applications.ApplicationSet()` and `ApplicationFeatures.Fea
 |---|---|---|
 | Suites | `suites` | `4f8c2a10-6b3e-4d91-9c27-1a5e8f0b2d44` |
 | TimeLinks | `timelinks` | `7c1e9b32-0d54-4a68-b7f1-3e6a9c2d8f10` |
-| Mattermost | `mattermost` | `9e2d4c76-5a18-4f03-8b6e-2c7d1a9f4e55` |
+| TeamLinks (not built yet, inactive) | `teamlinks` | `9e2d4c76-5a18-4f03-8b6e-2c7d1a9f4e55` |
 
 ### Suites
 
@@ -90,7 +90,7 @@ Seeded descriptions:
 - **Client Management.** Client pages and APIs: create, edit, archive and list clients.
 - **Project Management.** Project administration: create projects, assign members, set budgets and manage project settings.
 
-### Mattermost
+### TeamLinks
 
 | Feature | Code | Kind | Unit | Mandatory |
 |---|---|---|---|---|

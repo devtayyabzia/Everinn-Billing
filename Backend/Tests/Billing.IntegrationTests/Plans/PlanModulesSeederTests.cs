@@ -52,4 +52,25 @@ public class PlanModulesSeederTests
         Assert.Equal(10, inPlan.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesUsersId).Quantity);
         Assert.Equal(3, inCopy.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesProjectsId).Quantity);
     }
+
+    [Fact]
+    public async Task APriceFromBeforeModules_KeepsItsAmountOnOneModule_AndTheOthersCostNothing()
+    {
+        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var versionId = await context.TenantSubscriptions.IgnoreQueryFilters()
+            .Where(item => item.TenantId == organizationId).Select(item => item.BillingPlanVersionId).SingleAsync();
+        var rows = context.BillingPlanPriceModules.Where(module => module.Price.BillingPlanVersionId == versionId);
+        await rows.ExecuteDeleteAsync();
+
+        PlanModulesSeeder.Seed(context, NullLogger.Instance);
+        PlanModulesSeeder.Seed(context, NullLogger.Instance);
+
+        var price = await context.BillingPlanPrices.AsNoTracking().Include(item => item.Modules)
+            .SingleAsync(item => item.BillingPlanVersionId == versionId);
+        Assert.Equal(3, price.Modules.Count);
+        Assert.Equal(price.Amount, price.Modules.Single(module => module.ModuleId == ApplicationModules.SuitesCoreId).Amount);
+        Assert.Equal(price.Amount, price.Modules.Sum(module => module.Amount));
+    }
 }

@@ -14,6 +14,7 @@ public class BillingPlanPrice : IEntity
     public BillingGateway Gateway { get; set; } = null!;
 
     public Currency Currency { get; set; }
+    /// <summary>For one period with the included seats. Worked out from the module prices, never entered.</summary>
     public decimal Amount { get; set; }
 
     public bool IsActive { get; set; } = true;
@@ -23,5 +24,6 @@ public class BillingPlanPrice : IEntity
     public Guid? ReplacedPriceId { get; set; }
     public BillingPlanPrice? ReplacedPrice { get; set; }
 
+    public List<BillingPlanPriceModule> Modules { get; set; } = [];
     public List<BillingPlanPriceFeatureExtra> FeatureExtras { get; set; } = [];
 }

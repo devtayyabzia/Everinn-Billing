@@ -5,6 +5,7 @@ using Billing.Application.Emails;
 using Billing.Application.Exceptions;
 using Billing.Application.Helpers;
 using Billing.Application.Specifications;
+using Billing.Core.Domain.Entities;
 using Billing.Core.Domain.Entities.Billing;
 
 namespace Billing.Application.Services;
@@ -340,6 +341,9 @@ public sealed class PlanPublishService
             if (!planApplication.Features.Any(feature => feature.IsEnabled))
                 problems.Add(Issue(ApplicationsStep, $"Include at least one feature of {name}."));
             var included = planApplication.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeatureId).ToHashSet();
+            if (version.SeatBillingModel == SeatBillingModel.PerSeat && planApplication.Features.Any(feature =>
+                    feature.IsEnabled && feature.ApplicationFeature.Code == ApplicationFeatures.UsersCode && (feature.IsUnlimited || feature.AdditionalQuantityStep != 1)))
+                problems.Add(Issue(ApplicationsStep, $"Users in {name} is sold per seat, so it can't be unlimited or come in packs."));
             problems.AddRange(PlanModules.FindProblems(application, included).Select(problem => Issue(ApplicationsStep, problem)));
             foreach (var child in application.Features.Where(feature => feature.ParentFeatureId != null && included.Contains(feature.Id)))
             {
@@ -364,6 +368,11 @@ public sealed class PlanPublishService
                 : $"Add a price in {defaultRegion.Name}, the default region."));
         }
 
+        var includedModules = version.Applications
+            .OrderBy(planApplication => planApplication.SortOrder)
+            .SelectMany(planApplication => planApplication.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeature.Module))
+            .DistinctBy(module => module.Id)
+            .ToList();
         var extraFeatures = version.Applications
             .OrderBy(planApplication => planApplication.SortOrder)
             .SelectMany(planApplication => planApplication.Features)
@@ -372,6 +381,8 @@ public sealed class PlanPublishService
         foreach (var price in activePrices.OrderBy(price => price.Region.Name).ThenBy(price => price.Gateway.Name))
         {
             var where = $"{price.Region.Name} + {price.Gateway.Name}";
+            foreach (var module in includedModules.Where(module => price.Modules.All(row => row.ModuleId != module.Id)))
+                problems.Add(Issue(PricesStep, $"Enter the price of {module.Name} for {where}."));
             foreach (var feature in extraFeatures.Where(feature => price.FeatureExtras.All(extra => extra.BillingPlanFeatureId != feature.Id)))
                 problems.Add(Issue(PricesStep, $"Enter the extra {feature.ApplicationFeature.Name} price in {feature.PlanApplication.Application.Name} for {where}."));
 

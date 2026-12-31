@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@/lib/currencies'
+import type { ApplicationModule } from '@/services/applications'
 import type { Region } from '@/services/regions'
 import type {
   BillingInterval,
@@ -11,6 +12,7 @@ import type {
   SeatBillingModel,
 } from '@/services/plans'
 import { findCurrency } from '@/lib/currencies'
+import { isUncapped, noSeatCap } from '@/lib/seats'
 
 export type StepKey = 'basics' | 'billing' | 'applications' | 'prices'
 
@@ -39,6 +41,7 @@ export const stepFromErrorKey: Record<string, StepKey> = {
 
 export interface FeatureForm {
   applicationFeatureId: string
+  moduleId: string
   name: string
   description: string
   kind: 'Boolean' | 'Quota'
@@ -52,12 +55,15 @@ export interface FeatureForm {
   quantity: string
   maxExtra: string
   step: string
+  /** Per-seat plans: the most users in total. Empty means no cap. */
+  cap: string
 }
 
 export interface AppForm {
   applicationId: string
   name: string
   included: boolean
+  modules: ApplicationModule[]
   features: FeatureForm[]
 }
 
@@ -67,10 +73,12 @@ export interface PriceForm {
   /** The saved row, when there is one. */
   priceId?: string
   isActive: boolean
-  amount: string
+  /** The price of each module, by module id. */
+  modules: Record<string, string>
   extras: Record<string, string>
   /** The saved amounts, to tell a published plan's changed prices from unchanged ones. */
-  savedAmount?: string
+  savedAmount?: number
+  savedModules?: Record<string, string>
   savedExtras?: Record<string, string>
   /** Older rows this price replaced, newest first. */
   earlier: PlanPrice[]
@@ -90,10 +98,11 @@ export interface PlanForm {
 
 export type FormErrors = Record<string, string>
 
-function featureForm(feature: CatalogApplication['features'][number]): FeatureForm {
-  const enabled = feature.isMandatory || feature.isUsers
+function featureForm(feature: CatalogApplication['features'][number], modules: ApplicationModule[]): FeatureForm {
+  const enabled = feature.isUsers || (feature.isMandatory && !!modules.find(module => module.id === feature.moduleId)?.isMandatory)
   return {
     applicationFeatureId: feature.id,
+    moduleId: feature.moduleId,
     name: feature.name,
     description: feature.description,
     kind: feature.kind,
@@ -106,6 +115,7 @@ function featureForm(feature: CatalogApplication['features'][number]): FeatureFo
     quantity: feature.kind === 'Quota' ? (feature.isUsers ? '1' : '0') : '',
     maxExtra: '0',
     step: '1',
+    cap: '',
   }
 }
 
@@ -117,12 +127,13 @@ export function emptyForm(catalog: CatalogApplication[]): PlanForm {
     isPublic: true,
     interval: 'Monthly',
     trialDays: '0',
-    seatBillingModel: 'PerSeat',
+    seatBillingModel: 'SeatBundle',
     apps: catalog.map(application => ({
       applicationId: application.id,
       name: application.name,
       included: false,
-      features: application.features.map(featureForm),
+      modules: application.modules,
+      features: application.features.map(feature => featureForm(feature, application.modules)),
     })),
     prices: [],
   }
@@ -145,15 +156,18 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
     let app = form.apps.find(item => item.applicationId === saved.applicationId)
     if (!app) {
       // The application was switched off after the plan included it: keep it so nothing is lost.
-      app = { applicationId: saved.applicationId, name: saved.name, included: true, features: [] }
+      app = { applicationId: saved.applicationId, name: saved.name, included: true, modules: [], features: [] }
       form.apps.push(app)
     }
     app.included = true
     for (const feature of saved.features) {
+      if (!app.modules.some(module => module.id === feature.moduleId))
+        app.modules = [...app.modules, { id: feature.moduleId, code: '', name: feature.moduleName, description: '', isMandatory: false, requiredModuleIds: [] }]
       let row = app.features.find(item => item.applicationFeatureId === feature.applicationFeatureId)
       if (!row) {
         row = {
           applicationFeatureId: feature.applicationFeatureId,
+          moduleId: feature.moduleId,
           name: feature.name,
           description: '',
           kind: feature.kind,
@@ -165,6 +179,7 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
           quantity: '',
           maxExtra: '0',
           step: '1',
+          cap: '',
         }
         app.features.push(row)
       }
@@ -173,6 +188,8 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
       row.quantity = feature.kind === 'Quota' ? text(feature.quantity) : ''
       row.maxExtra = String(feature.maxAdditionalQuantity)
       row.step = String(feature.additionalQuantityStep)
+      if (row.isUsers && form.seatBillingModel === 'PerSeat')
+        row.cap = isUncapped(feature.maxAdditionalQuantity) ? '' : String((feature.quantity ?? 0) + feature.maxAdditionalQuantity)
     }
   }
 
@@ -185,14 +202,16 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
     const sorted = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     const current = sorted.find(row => !row.isReplaced) ?? sorted[0]!
     const extras = Object.fromEntries(current.extras.map(extra => [extra.applicationFeatureId, String(extra.amount)]))
+    const modules = Object.fromEntries(current.modules.map(module => [module.moduleId, String(module.amount)]))
     form.prices.push({
       regionId: current.regionId,
       gatewayId: current.gatewayId,
       priceId: current.id,
       isActive: current.isActive,
-      amount: String(current.amount),
+      modules,
       extras,
-      savedAmount: String(current.amount),
+      savedAmount: current.amount,
+      savedModules: { ...modules },
       savedExtras: { ...extras },
       earlier: sorted.filter(row => row !== current),
     })
@@ -200,10 +219,47 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
   return form
 }
 
-/** Features of included applications that sell extras: each price needs an extra price for them. */
+/** A one-module application is called by its own name; others by the module's, with the application's when the plan has several. */
+export const moduleLabel = (applicationName: string, moduleName: string, applicationCount: number) =>
+  moduleName === 'App' ? applicationName : applicationCount > 1 ? `${applicationName}, ${moduleName}` : moduleName
+
+export const isModuleIncluded = (app: AppForm, module: ApplicationModule) =>
+  module.isMandatory || app.features.some(feature => feature.moduleId === module.id && feature.isEnabled)
+
+/** The modules in the plan: every price needs an amount for each. */
+export function includedModules(form: PlanForm) {
+  const apps = form.apps.filter(app => app.included)
+  return apps.flatMap(app => app.modules
+    .filter(module => isModuleIncluded(app, module))
+    .map(module => ({ app, module, label: moduleLabel(app.name, module.name, apps.length) })))
+}
+
+/** Includes a module with its must-have features and the modules it needs, or leaves it out with the modules that need it. */
+export function setModuleIncluded(app: AppForm, module: ApplicationModule, included: boolean) {
+  for (const feature of app.features.filter(item => item.moduleId === module.id))
+    feature.isEnabled = included && (feature.isEnabled || feature.isMandatory)
+  const others = app.modules.filter(other => included
+    ? module.requiredModuleIds.includes(other.id) && !isModuleIncluded(app, other)
+    : other.requiredModuleIds.includes(module.id) && !other.isMandatory && isModuleIncluded(app, other))
+  for (const other of others) setModuleIncluded(app, other, included)
+}
+
+const usersOf = (app: AppForm) => Number(app.features.find(feature => feature.isUsers)?.quantity) || 0
+
+/** The included users of a per-seat plan, over its applications. */
+export const includedUsers = (form: PlanForm) => form.apps.filter(app => app.included).reduce((sum, app) => sum + usersOf(app), 0)
+
+/** What the plan costs for one period with its included users (PlanPriceAmounts on the server). */
+export function priceTotal(form: PlanForm, price: PriceForm) {
+  return includedModules(form).reduce((sum, { app, module }) =>
+    sum + (Number(price.modules[module.id]) || 0) * (form.seatBillingModel === 'PerSeat' ? usersOf(app) : 1), 0)
+}
+
+/** Users that a bundle sells more of: each price needs an extra price for them. Per seat, every user costs the same. */
 export function extraFeatures(form: PlanForm) {
+  if (form.seatBillingModel === 'PerSeat') return []
   return form.apps.filter(app => app.included).flatMap(app => app.features
-    .filter(feature => feature.isEnabled && feature.kind === 'Quota' && !feature.isUnlimited && Number(feature.maxExtra) > 0)
+    .filter(feature => feature.isEnabled && feature.isUsers && !feature.isUnlimited && Number(feature.maxExtra) > 0)
     .map(feature => ({ applicationName: app.name, feature })))
 }
 
@@ -218,8 +274,8 @@ export function setIncluded(app: AppForm, feature: FeatureForm, included: boolea
   for (const child of app.features.filter(item => item.parentFeatureId === feature.applicationFeatureId)) child.isEnabled = false
 }
 
-/** Required features, such as users, always have a set quantity. */
-export const canBeUnlimited = (feature: FeatureForm) => !feature.isMandatory && !feature.isUsers
+/** Users always have a set number; anything else counted can be unlimited. */
+export const canBeUnlimited = (feature: FeatureForm) => !feature.isUsers
 
 /** The line under each step's name in the stepper. */
 export function stepSummary(step: StepKey, form: PlanForm): string {
@@ -255,7 +311,7 @@ function moneyError(value: string, currency: CurrencyCode | undefined, what: str
 
 export const fieldId = {
   feature: (appId: string, featureId: string, field: string) => `feature-${appId}-${featureId}-${field}`,
-  price: (regionId: string, gatewayId: string) => `price-${regionId}-${gatewayId}`,
+  module: (regionId: string, gatewayId: string, moduleId: string) => `module-${regionId}-${gatewayId}-${moduleId}`,
   extra: (regionId: string, gatewayId: string, featureId: string) => `extra-${regionId}-${gatewayId}-${featureId}`,
 }
 
@@ -283,6 +339,13 @@ export function validateStep(step: StepKey, form: PlanForm, regions: Region[]): 
         const least = feature.isUsers ? 1 : 0
         if (!wholeNumber.test(feature.quantity.trim()) || Number(feature.quantity) < least)
           errors[id('quantity')] = `Enter ${least} or more${canBeUnlimited(feature) ? ', or tick Unlimited' : ''}.`
+        if (!feature.isUsers) continue
+        if (form.seatBillingModel === 'PerSeat') {
+          const cap = feature.cap.trim()
+          const fewest = Math.max(1, Number(feature.quantity) || 1)
+          if (cap && (!wholeNumber.test(cap) || Number(cap) < fewest)) errors[id('cap')] = `Enter ${fewest} or more, or leave it empty for no cap.`
+          continue
+        }
         const most = feature.maxExtra.trim()
         const pack = feature.step.trim()
         if (!wholeNumber.test(most)) errors[id('extra')] = 'Enter 0 or more.'
@@ -297,8 +360,10 @@ export function validateStep(step: StepKey, form: PlanForm, regions: Region[]): 
     const extras = extraFeatures(form)
     for (const price of form.prices.filter(item => item.isActive)) {
       const currency = regions.find(region => region.id === price.regionId)?.currency
-      const amountError = moneyError(price.amount, currency, 'the plan price')
-      if (amountError) errors[fieldId.price(price.regionId, price.gatewayId)] = amountError
+      for (const { module, label } of includedModules(form)) {
+        const moduleError = moneyError(price.modules[module.id] ?? '', currency, `the ${label} price`)
+        if (moduleError) errors[fieldId.module(price.regionId, price.gatewayId, module.id)] = moduleError
+      }
       for (const { feature } of extras) {
         const extraError = moneyError(price.extras[feature.applicationFeatureId] ?? '', currency, 'the extra price')
         if (extraError) errors[fieldId.extra(price.regionId, price.gatewayId, feature.applicationFeatureId)] = extraError
@@ -308,14 +373,16 @@ export function validateStep(step: StepKey, form: PlanForm, regions: Region[]): 
   return errors
 }
 
-function samePrice(price: PriceForm, extras: string[]) {
-  if (price.savedAmount === undefined || Number(price.amount) !== Number(price.savedAmount)) return false
-  return extras.every(id => Number(price.extras[id] ?? '') === Number(price.savedExtras?.[id] ?? NaN))
+const sameAmount = (now: string | undefined, saved: string | undefined) => Number(now || NaN) === Number(saved || NaN)
+
+function samePrice(price: PriceForm, modules: string[], extras: string[]) {
+  if (price.savedAmount === undefined || !modules.every(id => sameAmount(price.modules[id], price.savedModules?.[id]))) return false
+  return extras.every(id => sameAmount(price.extras[id], price.savedExtras?.[id]))
 }
 
 /** True when a saved price's amounts were edited. */
 export function priceChanged(form: PlanForm, price: PriceForm) {
-  return price.priceId !== undefined && !samePrice(price, extraFeatures(form).map(item => item.feature.applicationFeatureId))
+  return price.priceId !== undefined && !samePrice(price, includedModules(form).map(item => item.module.id), extraFeatures(form).map(item => item.feature.applicationFeatureId))
 }
 
 /**
@@ -323,15 +390,16 @@ export function priceChanged(form: PlanForm, price: PriceForm) {
  * prices: the backend leaves the rest untouched, and switching a price off is its own action.
  */
 export function toRequest(form: PlanForm, options: { published: boolean, rowVersion?: number }): SavePlanRequest {
+  const moduleIds = includedModules(form).map(item => item.module.id)
   const extraIds = extraFeatures(form).map(item => item.feature.applicationFeatureId)
   const toPrice = (price: PriceForm): SavePlanPrice => ({
     regionId: price.regionId,
     gatewayId: price.gatewayId,
-    amount: Number(price.amount),
+    modules: moduleIds.map(id => ({ moduleId: id, amount: Number(price.modules[id]) })),
     extras: extraIds.map(id => ({ applicationFeatureId: id, amount: Number(price.extras[id]) })),
   })
   const prices = options.published
-    ? form.prices.filter(price => price.isActive && (price.priceId === undefined || !samePrice(price, extraIds))).map(toPrice)
+    ? form.prices.filter(price => price.isActive && (price.priceId === undefined || !samePrice(price, moduleIds, extraIds))).map(toPrice)
     : form.prices.map(toPrice)
 
   return {
@@ -349,14 +417,16 @@ export function toRequest(form: PlanForm, options: { published: boolean, rowVers
         : form.apps.filter(app => app.included).map(app => ({
             applicationId: app.applicationId,
             features: app.features.map((feature): SavePlanFeature => {
+              const sellsUsers = feature.isUsers && feature.isEnabled && !feature.isUnlimited
+              const perSeat = form.seatBillingModel === 'PerSeat'
               const quota = feature.isEnabled && feature.kind === 'Quota' && !feature.isUnlimited
               return {
                 applicationFeatureId: feature.applicationFeatureId,
                 isEnabled: feature.isEnabled,
                 isUnlimited: feature.isEnabled && feature.kind === 'Quota' && feature.isUnlimited,
                 quantity: quota ? Number(feature.quantity) : null,
-                maxAdditionalQuantity: quota ? Number(feature.maxExtra) : 0,
-                additionalQuantityStep: quota ? Number(feature.step) : 1,
+                maxAdditionalQuantity: !sellsUsers ? 0 : !perSeat ? Number(feature.maxExtra) : feature.cap.trim() ? Number(feature.cap) - Number(feature.quantity) : noSeatCap,
+                additionalQuantityStep: sellsUsers && !perSeat ? Number(feature.step) : 1,
               }
             }),
           })),

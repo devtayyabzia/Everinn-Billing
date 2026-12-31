@@ -73,17 +73,16 @@ public sealed class PlanPriceService
         var regions = (await _plans.GetRegionsForPricesAsync(cancellationToken)).ToDictionary(region => region.Id);
         var region = ValidateRegionAndGateway(regions, request.RegionId, request.GatewayId);
         ThrowIfActivePriceExists(version, region, request.GatewayId, exceptId: null);
-        ValidateAmounts(version, region, request.Amount, request.Extras);
+        ValidateAmounts(version, region, request);
 
         var price = new BillingPlanPrice
         {
             BillingRegionId = request.RegionId,
             BillingGatewayId = request.GatewayId,
             Currency = region.Currency,
-            Amount = request.Amount,
             CreatedAt = Now()
         };
-        SetExtras(version, price, request.Extras);
+        SetAmounts(version, price, request);
         version.Prices.Add(price);
 
         await SaveAsync(plan, request.RowVersion, cancellationToken);
@@ -104,7 +103,7 @@ public sealed class PlanPriceService
 
         var regions = (await _plans.GetRegionsForPricesAsync(cancellationToken)).ToDictionary(region => region.Id);
         var region = ValidateRegionAndGateway(regions, old.BillingRegionId, old.BillingGatewayId);
-        ValidateAmounts(version, region, request.Amount, request.Extras);
+        ValidateAmounts(version, region, request);
 
         var replacement = new BillingPlanPrice
         {
@@ -112,11 +111,10 @@ public sealed class PlanPriceService
             BillingRegionId = old.BillingRegionId,
             BillingGatewayId = old.BillingGatewayId,
             Currency = region.Currency,
-            Amount = request.Amount,
             CreatedAt = Now(),
             ReplacedPriceId = old.Id
         };
-        SetExtras(version, replacement, request.Extras);
+        SetAmounts(version, replacement, request);
 
         old.IsActive = false;
         old.DeactivatedAt = replacement.CreatedAt;
@@ -176,7 +174,7 @@ public sealed class PlanPriceService
                 continue;
 
             var region = ValidateRegionAndGateway(regions, request.RegionId, request.GatewayId);
-            ValidateAmounts(version, region, request.Amount, request.Extras);
+            ValidateAmounts(version, region, request);
             if (price == null)
             {
                 price = new BillingPlanPrice { BillingRegionId = request.RegionId, BillingGatewayId = request.GatewayId, CreatedAt = now };
@@ -184,10 +182,9 @@ public sealed class PlanPriceService
             }
 
             price.Currency = region.Currency;
-            price.Amount = request.Amount;
             price.IsActive = true;
             price.DeactivatedAt = null;
-            SetExtras(version, price, request.Extras);
+            SetAmounts(version, price, request);
         }
 
         foreach (var removed in version.Prices.Where(existing => wanted.All(request =>
@@ -213,18 +210,17 @@ public sealed class PlanPriceService
                 continue;
 
             var region = ValidateRegionAndGateway(regions, request.RegionId, request.GatewayId);
-            ValidateAmounts(version, region, request.Amount, request.Extras);
+            ValidateAmounts(version, region, request);
             var price = new BillingPlanPrice
             {
                 BillingPlanVersionId = version.Id,
                 BillingRegionId = request.RegionId,
                 BillingGatewayId = request.GatewayId,
                 Currency = region.Currency,
-                Amount = request.Amount,
                 CreatedAt = now,
                 ReplacedPriceId = active?.Id
             };
-            SetExtras(version, price, request.Extras);
+            SetAmounts(version, price, request);
             if (active != null)
             {
                 active.IsActive = false;
@@ -254,6 +250,11 @@ public sealed class PlanPriceService
                 DeactivatedAt = price.DeactivatedAt,
                 ReplacedPriceId = price.ReplacedPriceId,
                 IsReplaced = version.Prices.Any(newer => newer.ReplacedPriceId == price.Id),
+                Modules = price.Modules
+                    .OrderBy(module => version.Applications.FirstOrDefault(application => application.ApplicationId == module.Module.ApplicationId)?.SortOrder)
+                    .ThenBy(module => module.Module.SortOrder)
+                    .Select(module => new PlanPriceModuleDto { ModuleId = module.ModuleId, Name = module.Module.Name, Amount = module.Amount })
+                    .ToList(),
                 Extras = price.FeatureExtras
                     .Select(extra => (Extra: extra, Feature: FeatureOf(version, extra.BillingPlanFeatureId)))
                     .Select(pair => new PlanPriceExtraDto
@@ -275,7 +276,14 @@ public sealed class PlanPriceService
 
     private static bool HasSameAmounts(BillingPlanVersion version, BillingPlanPrice price, SavePlanPriceRequest request)
     {
-        if (price.Amount != request.Amount || price.FeatureExtras.Count != request.Extras.Count)
+        var modules = ModulePrices(version, request);
+        if (modules == null || price.Modules.Count != modules.Count
+            || price.Modules.Any(module => modules.All(wanted => wanted.ModuleId != module.ModuleId || wanted.Amount != module.Amount)))
+            return false;
+        // A per-seat plan's extra-user prices follow from its module prices.
+        if (version.SeatBillingModel == SeatBillingModel.PerSeat)
+            return request.Extras.Count == 0;
+        if (price.FeatureExtras.Count != request.Extras.Count)
             return false;
         return price.FeatureExtras.All(extra =>
         {
@@ -341,13 +349,51 @@ public sealed class PlanPriceService
             throw PricesError($"{region.Name} already has an active price for {GatewayName(region, gatewayId)}. Change that price instead.");
     }
 
-    private static void ValidateAmounts(BillingPlanVersion version, PlanPriceRegionDto region, decimal amount, List<SavePlanPriceExtraRequest> extras)
+    // Null when the plan has several modules and the request doesn't price them one by one.
+    private static List<SavePlanPriceModuleRequest>? ModulePrices(BillingPlanVersion version, IPlanPriceAmounts request)
+    {
+        if (request.Modules != null)
+            return request.Modules;
+        var included = PlanPriceAmounts.IncludedModules(version, PlanPriceAmounts.FeaturesOf(version));
+        return included.Count <= 1
+            ? included.Select(moduleId => new SavePlanPriceModuleRequest { ModuleId = moduleId, Amount = request.Amount }).ToList()
+            : null;
+    }
+
+    private static void ValidateModules(BillingPlanVersion version, PlanPriceRegionDto region, IPlanPriceAmounts request)
     {
         var where = region.Name;
-        ValidateAmount(amount, region.Currency, $"The price in {where}");
+        var included = version.Applications
+            .OrderBy(application => application.SortOrder)
+            .SelectMany(application => application.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeature.Module))
+            .DistinctBy(module => module.Id)
+            .ToList();
+        if (included.Count == 0)
+            throw PricesError("Add an application to the plan before its prices.");
+
+        var modules = ModulePrices(version, request) ?? [];
+        if (modules.Select(module => module.ModuleId).Distinct().Count() != modules.Count)
+            throw PricesError($"Each module can have only one price in {where}.");
+        if (modules.Any(module => included.All(item => item.Id != module.ModuleId)))
+            throw PricesError($"Only modules in this plan can have a price ({where}).");
+        foreach (var module in included)
+        {
+            var wanted = modules.FirstOrDefault(item => item.ModuleId == module.Id)
+                ?? throw PricesError($"Enter the price of {module.Name} in {where}.");
+            ValidateAmount(wanted.Amount, region.Currency, $"The {module.Name} price in {where}");
+        }
+    }
+
+    private static void ValidateAmounts(BillingPlanVersion version, PlanPriceRegionDto region, IPlanPriceAmounts request)
+    {
+        var where = region.Name;
+        var extras = request.Extras;
+        ValidateModules(version, region, request);
 
         if (extras.Select(extra => extra.ApplicationFeatureId).Distinct().Count() != extras.Count)
             throw PricesError($"Each feature can have only one extra price in {where}.");
+        if (version.SeatBillingModel == SeatBillingModel.PerSeat && extras.Count > 0)
+            throw PricesError("In a per-seat plan every seat costs the same, so extra users have no price of their own.");
 
         var needed = ExtraFeatures(version).ToDictionary(feature => feature.ApplicationFeatureId);
         foreach (var extra in extras)
@@ -375,15 +421,30 @@ public sealed class PlanPriceService
         }
     }
 
-    // The request was validated, so every extra matches a feature that sells extras. Features are matched by reference
-    // as well as id, because a feature added in the same save has no id yet.
+    // The request was validated. The currency must be set first: the total is rounded for it.
+    private static void SetAmounts(BillingPlanVersion version, BillingPlanPrice price, IPlanPriceAmounts request)
+    {
+        foreach (var wanted in ModulePrices(version, request)!)
+        {
+            var existing = price.Modules.FirstOrDefault(module => module.ModuleId == wanted.ModuleId);
+            if (existing == null)
+                price.Modules.Add(new BillingPlanPriceModule { ModuleId = wanted.ModuleId, Amount = wanted.Amount });
+            else
+                existing.Amount = wanted.Amount;
+        }
+        if (version.SeatBillingModel == SeatBillingModel.SeatBundle)
+            SetExtras(version, price, request.Extras);
+        PlanPriceAmounts.Recalculate(version, price, PlanPriceAmounts.FeaturesOf(version));
+    }
+
+    // Every extra matches a feature that sells extras.
     private static void SetExtras(BillingPlanVersion version, BillingPlanPrice price, List<SavePlanPriceExtraRequest> wanted)
     {
         var features = ExtraFeatures(version).ToDictionary(feature => feature.ApplicationFeatureId);
         foreach (var extra in wanted)
         {
             var feature = features[extra.ApplicationFeatureId];
-            var existing = price.FeatureExtras.FirstOrDefault(row => IsFor(row, feature));
+            var existing = price.FeatureExtras.FirstOrDefault(row => PlanPriceAmounts.IsFor(row, feature));
             if (existing == null)
                 price.FeatureExtras.Add(new BillingPlanPriceFeatureExtra { PlanFeature = feature, ExtraPackAmount = extra.Amount });
             else
@@ -391,14 +452,13 @@ public sealed class PlanPriceService
         }
 
         var keep = wanted.Select(extra => features[extra.ApplicationFeatureId]).ToList();
-        price.FeatureExtras.RemoveAll(row => !keep.Any(feature => IsFor(row, feature)));
+        price.FeatureExtras.RemoveAll(row => !keep.Any(feature => PlanPriceAmounts.IsFor(row, feature)));
     }
 
-    private static bool IsFor(BillingPlanPriceFeatureExtra row, BillingPlanFeature feature)
-        => ReferenceEquals(row.PlanFeature, feature) || (feature.Id != Guid.Empty && row.BillingPlanFeatureId == feature.Id);
-
+    // The features that need an extra price of their own: none in a per-seat plan.
     private static IEnumerable<BillingPlanFeature> ExtraFeatures(BillingPlanVersion version)
         => version.Applications
+            .Where(_ => version.SeatBillingModel == SeatBillingModel.SeatBundle)
             .OrderBy(planApplication => planApplication.SortOrder)
             .SelectMany(planApplication => planApplication.Features
                 .OrderBy(feature => feature.ApplicationFeature.SortOrder)

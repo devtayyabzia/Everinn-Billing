@@ -66,13 +66,13 @@ const isPreset = (days: number) => form.value.trialDays.trim() !== '' && Number(
       </FormField>
     </FormSection>
 
-    <FormSection title="How users are sold" description="Both are billed the same way: the plan price covers the included users, and extra packs cost the extra price you set in Prices.">
+    <FormSection title="How users are sold" description="This decides what the module prices in Prices mean.">
       <RadioCardGroup id="plan-seat-model" label="How users are sold" hide-label :disabled="readonly">
         <RadioCard v-model="form.seatBillingModel" value="PerSeat" name="plan-seat-model" title="Per seat" :disabled="modelLocked" data-test="seat-PerSeat">
-          Priced by the user. The included users are the minimum an organization pays for, usually 1.
+          Every user costs the plan’s module prices. You set the fewest users an organization pays for, and a cap if you want one.
         </RadioCard>
         <RadioCard v-model="form.seatBillingModel" value="SeatBundle" name="plan-seat-model" title="Bundle" :disabled="modelLocked" data-test="seat-SeatBundle">
-          A package with a set number of users, for example 10. More are added in packs.
+          One price with a set number of users in it, for example 10. You choose how many more can be bought, and what each costs.
         </RadioCard>
       </RadioCardGroup>
       <span v-if="modelLocked" class="-mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">

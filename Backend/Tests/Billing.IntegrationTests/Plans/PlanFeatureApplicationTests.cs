@@ -53,7 +53,7 @@ public class PlanFeatureApplicationTests
             .ToListAsync();
 
         Assert.Equal(
-            new[] { Applications.SuitesId, Applications.TimeLinksId, Applications.MattermostId }.Order(),
+            new[] { Applications.SuitesId, Applications.TimeLinksId, Applications.TeamLinksId }.Order(),
             applicationsWithUsers.Order());
     }
 

@@ -9,7 +9,7 @@ vi.mock('@/services/applications', () => ({
 }))
 
 function feature(overrides: Partial<ApplicationFeature> = {}): ApplicationFeature {
-  return { id: 'export', code: 'export', name: 'Export', description: '', kind: 'Boolean', unitLabel: '', isMandatory: false, isDisabled: false, ...overrides }
+  return { id: 'export', code: 'export', name: 'Export', description: '', kind: 'Boolean', unitLabel: '', moduleId: 'core', isMandatory: false, canBeDisabled: true, isDisabled: false, ...overrides }
 }
 
 function mountDialog(value: ApplicationFeature) {

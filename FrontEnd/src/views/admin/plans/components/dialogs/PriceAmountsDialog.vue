@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BillingInterval, PlanPrice, PlanPrices } from '@/services/plans'
+import type { BillingInterval, PlanPrice, PlanPrices, SeatBillingModel } from '@/services/plans'
 import { LoaderCircle } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -16,7 +16,7 @@ import { fieldErrors, pageError } from '@/lib/forms'
 import { addPlanPrice, changePlanPrice } from '@/services/plans'
 
 /**
- * Changes a published plan's price (plan price and every extra together), or adds a price for a region and gateway
+ * Changes a published plan's price (every module and extra together), or adds a price for a region and gateway
  * that has none. `price` set means change; otherwise add, starting at `regionId` and `gatewayId` when given.
  */
 const props = defineProps<{
@@ -25,6 +25,8 @@ const props = defineProps<{
   rowVersion?: number
   info: PlanPrices
   interval: BillingInterval
+  seatModel: SeatBillingModel
+  modules: { id: string, label: string }[]
   price?: PlanPrice | null
   regionId?: string | null
   gatewayId?: string | null
@@ -33,7 +35,7 @@ const emit = defineEmits<{ done: [prices: PlanPrices], cancel: [] }>()
 
 const regionChoice = ref('')
 const gatewayChoice = ref('')
-const amount = ref('')
+const amounts = ref<Record<string, string>>({})
 const extras = ref<Record<string, string>>({})
 const tried = ref(false)
 const saving = ref(false)
@@ -55,12 +57,14 @@ const gatewayOptions = computed(() => region.value
 const currency = computed(() => props.price?.currency ?? region.value?.currency ?? '')
 const decimals = computed(() => findCurrency(currency.value)?.decimals ?? 2)
 
+const savedAmount = (moduleId: string) => props.price?.modules.find(module => module.moduleId === moduleId)?.amount
+
 watch(() => props.open, (open) => {
   if (!open) return
   tried.value = false
   error.value = null
   if (props.price) {
-    amount.value = String(props.price.amount)
+    amounts.value = Object.fromEntries(props.modules.map(module => [module.id, String(savedAmount(module.id) ?? '')]))
     extras.value = Object.fromEntries(props.info.extraFeatures.map(feature => [
       feature.applicationFeatureId,
       String(props.price!.extras.find(extra => extra.applicationFeatureId === feature.applicationFeatureId)?.amount ?? ''),
@@ -69,7 +73,7 @@ watch(() => props.open, (open) => {
   }
   regionChoice.value = props.regionId ?? regionOptions.value[0]?.id ?? ''
   gatewayChoice.value = props.gatewayId ?? ''
-  amount.value = ''
+  amounts.value = Object.fromEntries(props.modules.map(module => [module.id, '']))
   extras.value = Object.fromEntries(props.info.extraFeatures.map(feature => [feature.applicationFeatureId, '']))
 }, { immediate: true })
 
@@ -93,13 +97,14 @@ const errors = computed(() => {
   const found: Record<string, string | undefined> = {}
   if (!isChange.value && !region.value) found.region = 'Choose a region.'
   if (!isChange.value && !gatewayChoice.value) found.gateway = 'Choose a gateway.'
-  found.amount = amountError(amount.value)
+  for (const module of props.modules) found[module.id] = amountError(amounts.value[module.id] ?? '')
   for (const feature of props.info.extraFeatures)
     found[feature.applicationFeatureId] = amountError(extras.value[feature.applicationFeatureId] ?? '')
   return found
 })
 
-const changed = computed(() => isChange.value && amount.value.trim() !== '' && Number(amount.value) !== props.price!.amount)
+const moduleChanged = (id: string) => isChange.value && !!amounts.value[id]?.trim() && Number(amounts.value[id]) !== savedAmount(id)
+const changed = computed(() => props.modules.some(module => moduleChanged(module.id)))
 
 async function submit() {
   tried.value = true
@@ -108,7 +113,7 @@ async function submit() {
   saving.value = true
   error.value = null
   const request = {
-    amount: Number(amount.value),
+    modules: props.modules.map(module => ({ moduleId: module.id, amount: Number(amounts.value[module.id]) })),
     extras: props.info.extraFeatures.map(feature => ({
       applicationFeatureId: feature.applicationFeatureId,
       amount: Number(extras.value[feature.applicationFeatureId]),
@@ -159,25 +164,24 @@ async function submit() {
         </div>
 
         <div class="flex flex-col">
-          <div class="flex min-h-11 items-center justify-between gap-3 border-b pb-1.5 text-sm">
-            <span class="flex flex-col gap-px font-medium">
-              <label for="price-amount">Plan price</label>
-              <span class="text-xs font-normal text-muted-foreground">{{ interval === 'Monthly' ? 'per month' : 'per year' }}</span>
+          <div v-for="module in modules" :key="module.id" class="flex min-h-11 items-center justify-between gap-3 py-1 text-sm">
+            <span class="flex flex-col gap-px">
+              <label :for="`price-module-${module.id}`">{{ module.label }}</label>
+              <span class="text-xs text-muted-foreground">{{ seatModel === 'PerSeat' ? 'each user, ' : '' }}{{ interval === 'Monthly' ? 'per month' : 'per year' }}</span>
             </span>
             <span class="flex flex-col items-end gap-0.5">
               <AffixInput
-                id="price-amount"
-                v-model="amount"
+                :id="`price-module-${module.id}`"
+                v-model="amounts[module.id]"
                 :prefix="currency"
                 align="end"
-                :highlight="changed"
+                :highlight="moduleChanged(module.id)"
                 inputmode="decimal"
-                :aria-invalid="errors.amount ? 'true' : undefined"
-                :aria-describedby="errors.amount ? 'price-amount-error' : undefined"
+                :aria-invalid="errors[module.id] ? 'true' : undefined"
+                :aria-describedby="errors[module.id] ? `price-module-${module.id}-error` : undefined"
                 class="w-44 shrink-0"
-                data-test="price-amount"
               />
-              <FieldError v-if="errors.amount" id="price-amount-error" class="justify-end text-xs">{{ errors.amount }}</FieldError>
+              <FieldError v-if="errors[module.id]" :id="`price-module-${module.id}-error`" class="justify-end text-xs">{{ errors[module.id] }}</FieldError>
             </span>
           </div>
 
@@ -204,9 +208,9 @@ async function submit() {
           </div>
         </div>
 
-        <p v-if="!price && info.extraFeatures.length" class="m-0 text-[13px] text-muted-foreground">Every feature that sells extras needs a price here. 0 gives them away.</p>
+        <p v-if="!price && info.extraFeatures.length" class="m-0 text-[13px] text-muted-foreground">0 gives the extra users away.</p>
         <p v-if="changed" class="m-0 rounded-lg border border-dashed px-2.5 py-2 text-xs leading-normal text-muted-foreground">
-          Saving replaces {{ formatMoney(price!.amount, currency) }} with {{ formatMoney(amount, currency) }} for new subscriptions and renewals.
+          Saving replaces the {{ formatMoney(price!.amount, currency) }} price for new subscriptions and renewals.
           The old price stays in the history.
         </p>
 

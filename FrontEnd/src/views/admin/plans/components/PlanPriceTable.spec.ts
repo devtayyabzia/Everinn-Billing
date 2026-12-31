@@ -12,6 +12,7 @@ function price(overrides: Partial<PlanPrice>): PlanPrice {
     gatewayName: 'Stripe',
     currency: 'USD',
     amount: 49,
+    modules: [{ moduleId: 'core', name: 'Core', amount: 9 }, { moduleId: 'payroll', name: 'Payroll', amount: 40 }],
     isActive: true,
     createdAt: '2026-12-03T00:00:00Z',
     isReplaced: false,
@@ -31,6 +32,8 @@ function render(props: Record<string, unknown> = {}) {
       allPrices: [...prices, price({ id: 'p0', gatewayId: 'cash', gatewayName: 'Cash', amount: 40, isActive: false, isReplaced: true, deactivatedAt: '2026-12-01T00:00:00Z' })],
       missing: [{ id: 'polar', name: 'Polar' }],
       extraFeatures,
+      modules: [{ id: 'core', label: 'Core' }, { id: 'payroll', label: 'Payroll' }],
+      seatModel: 'SeatBundle',
       interval: 'Monthly',
       published: true,
       editable: true,
@@ -41,15 +44,22 @@ function render(props: Record<string, unknown> = {}) {
 }
 
 describe('PlanPriceTable', () => {
-  it('shows a column per gateway and a row for the plan price and each extra', () => {
+  it('shows a column per gateway and a row for the plan price, each module and each extra', () => {
     const view = render()
     const rows = view.findAll('[role="row"]')
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(6)
     const planRow = rows[1]!.findAll('[role="cell"]').map(cell => cell.text())
     expect(planRow).toEqual(['49.00', '45.00', '—'])
-    const extraRow = rows[2]!.findAll('[role="cell"]').map(cell => cell.text())
+    expect(rows[3]!.findAll('[role="cell"]').map(cell => cell.text())).toEqual(['40.00', '40.00', '—'])
+    const extraRow = rows[4]!.findAll('[role="cell"]').map(cell => cell.text())
     expect(extraRow).toEqual(['4.00', '4.00', '—'])
-    expect(rows[2]!.find('[role="rowheader"]').text()).toContain('Suite, extra users')
+    expect(rows[4]!.find('[role="rowheader"]').text()).toContain('Suite, extra users')
+  })
+
+  it('says module prices are for each user in a per-seat plan', () => {
+    const headers = render({ seatModel: 'PerSeat', extraFeatures: [] }).findAll('[role="rowheader"]').map(header => header.text())
+    expect(headers[0]).toContain('with the fewest users')
+    expect(headers[2]).toContain('each user, per month')
   })
 
   it('counts active prices and notes what a changed price replaced', () => {

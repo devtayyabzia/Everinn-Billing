@@ -279,14 +279,14 @@ public class AdminApplicationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var users = await context.ApplicationFeatures.SingleAsync(feature => feature.Id == ApplicationFeatures.MattermostUsersId);
-            var mattermost = await context.Applications.SingleAsync(application => application.Id == Applications.MattermostId);
+            var users = await context.ApplicationFeatures.SingleAsync(feature => feature.Id == ApplicationFeatures.TeamLinksUsersId);
+            var teamLinks = await context.Applications.SingleAsync(application => application.Id == Applications.TeamLinksId);
             users.Name = "Renamed by hand";
             users.IsDisabled = true;
             users.DisabledReason = FeatureDisabledReason.Incident;
             users.DisabledAt = DateTime.UtcNow;
             users.DisabledBy = Guid.NewGuid();
-            mattermost.IsActive = false;
+            teamLinks.IsActive = true;
             await context.SaveChangesAsync();
         }
 
@@ -297,10 +297,11 @@ public class AdminApplicationTests
 
             using var check = _factory.Services.CreateScope();
             var context = check.ServiceProvider.GetRequiredService<AppDbContext>();
-            var users = await context.ApplicationFeatures.AsNoTracking().SingleAsync(feature => feature.Id == ApplicationFeatures.MattermostUsersId);
+            var users = await context.ApplicationFeatures.AsNoTracking().SingleAsync(feature => feature.Id == ApplicationFeatures.TeamLinksUsersId);
             Assert.Equal("Users", users.Name);
             Assert.True(users.IsDisabled);
-            Assert.True((await context.Applications.AsNoTracking().SingleAsync(application => application.Id == Applications.MattermostId)).IsActive);
+            // Not built yet, so the code keeps it off.
+            Assert.False((await context.Applications.AsNoTracking().SingleAsync(application => application.Id == Applications.TeamLinksId)).IsActive);
             Assert.True(await context.Applications.AnyAsync(application => application.Id == notInCode.Id));
             Assert.True(await context.ApplicationFeatures.AnyAsync(feature => feature.Id == notInCodeFeatures[1].Id));
         }
@@ -308,12 +309,12 @@ public class AdminApplicationTests
         {
             using var scope = _factory.Services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var users = await context.ApplicationFeatures.SingleAsync(feature => feature.Id == ApplicationFeatures.MattermostUsersId);
+            var users = await context.ApplicationFeatures.SingleAsync(feature => feature.Id == ApplicationFeatures.TeamLinksUsersId);
             users.IsDisabled = false;
             users.DisabledReason = null;
             users.DisabledAt = null;
             users.DisabledBy = null;
-            (await context.Applications.SingleAsync(application => application.Id == Applications.MattermostId)).IsActive = true;
+            (await context.Applications.SingleAsync(application => application.Id == Applications.TeamLinksId)).IsActive = true;
             await context.SaveChangesAsync();
         }
     }

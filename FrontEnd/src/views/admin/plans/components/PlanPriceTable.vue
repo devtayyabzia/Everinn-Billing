@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BillingInterval, PlanExtraFeature, PlanPrice } from '@/services/plans'
+import type { BillingInterval, PlanExtraFeature, PlanPrice, SeatBillingModel } from '@/services/plans'
 import { Ellipsis, Plus } from '@lucide/vue'
 import { computed } from 'vue'
 import LabelCapsule from '@/components/display/LabelCapsule.vue'
@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { formatDate } from '@/lib/date'
 import { formatAmount, formatMoney } from '@/lib/format'
 
-/** One region's prices as a table: a column per gateway, a row for the plan price and for each extra. */
+/** One region's prices as a table: a column per gateway, a row for the plan price, each module and each extra. */
 const props = defineProps<{
   region: { name: string, currency: string, isDefault: boolean }
   /** The region's current prices (replaced rows left out). */
@@ -19,6 +19,8 @@ const props = defineProps<{
   /** Gateways enabled in the region that have no price yet. */
   missing: { id: string, name: string }[]
   extraFeatures: PlanExtraFeature[]
+  modules: { id: string, label: string }[]
+  seatModel: SeatBillingModel
   interval: BillingInterval
   /** Published: capsules show, and prices can be changed when `editable`. */
   published: boolean
@@ -32,8 +34,16 @@ const columns = computed(() => props.prices.length + props.missing.length)
 const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(200px, 1.4fr) repeat(${columns.value}, minmax(150px, 1fr))` }))
 const activeCount = computed(() => props.prices.filter(price => price.isActive).length)
 
+const period = computed(() => props.interval === 'Monthly' ? 'per month' : 'per year')
 const rows = computed(() => [
-  { key: 'plan', label: 'Plan price', sub: props.interval === 'Monthly' ? 'per month' : 'per year', main: true, amount: (price: PlanPrice) => price.amount },
+  { key: 'plan', label: 'Plan price', sub: props.seatModel === 'PerSeat' ? `${period.value} with the fewest users` : period.value, main: true, amount: (price: PlanPrice) => price.amount },
+  ...props.modules.map(module => ({
+    key: module.id,
+    label: module.label,
+    sub: props.seatModel === 'PerSeat' ? `each user, ${period.value}` : period.value,
+    main: false,
+    amount: (price: PlanPrice) => price.modules.find(item => item.moduleId === module.id)?.amount,
+  })),
   ...props.extraFeatures.map(feature => ({
     key: feature.applicationFeatureId,
     label: `${feature.applicationName}, extra ${feature.featureName.toLowerCase()}`,

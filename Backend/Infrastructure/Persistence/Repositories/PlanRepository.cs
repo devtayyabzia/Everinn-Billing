@@ -76,6 +76,8 @@ public sealed class PlanRepository : GenericRepository<BillingPlan>, IPlanReposi
                             .Select(feature => new PlanFeatureDto
                             {
                                 ApplicationFeatureId = feature.ApplicationFeatureId,
+                                ModuleId = feature.ApplicationFeature.ModuleId,
+                                ModuleName = feature.ApplicationFeature.Module.Name,
                                 Code = feature.ApplicationFeature.Code,
                                 Name = feature.ApplicationFeature.Name,
                                 Kind = feature.ApplicationFeature.Kind,

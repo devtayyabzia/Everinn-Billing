@@ -4,6 +4,7 @@ using Billing.Application.Exceptions;
 using Billing.Application.Helpers;
 using Billing.Application.Pagination;
 using Billing.Application.Specifications;
+using Billing.Core.Domain.Billing;
 using Billing.Core.Domain.Entities.Billing;
 
 namespace Billing.Application.Services;
@@ -154,7 +155,7 @@ public sealed class PlanService
             Status = BillingPlanVersionStatus.Draft,
             IsCurrent = true,
             TrialDays = wanted?.TrialDays ?? 0,
-            SeatBillingModel = wanted?.SeatBillingModel ?? SeatBillingModel.PerSeat,
+            SeatBillingModel = wanted?.SeatBillingModel ?? SeatBillingModel.SeatBundle,
             CreatedAt = now
         };
         var plan = new BillingPlan
@@ -269,8 +270,16 @@ public sealed class PlanService
 
         if (wanted != null)
         {
+            var seatModelChanged = version.SeatBillingModel != wanted.SeatBillingModel;
             version.TrialDays = wanted.TrialDays;
             version.SeatBillingModel = wanted.SeatBillingModel;
+            if (seatModelChanged && wanted.Applications == null)
+            {
+                // The module prices stay, but now mean something else.
+                var features = PlanPriceAmounts.FeaturesOf(version);
+                foreach (var price in version.Prices)
+                    PlanPriceAmounts.Recalculate(version, price, features);
+            }
             if (wanted.Applications != null)
             {
                 if (isDraft)
@@ -339,7 +348,7 @@ public sealed class PlanService
     private static void ApplyApplications(
         BillingPlanVersion version, List<SavePlanApplicationRequest> wanted, Dictionary<Guid, PlanCatalogApplicationDto> catalog)
     {
-        ValidateApplications(wanted, catalog);
+        ValidateApplications(wanted, catalog, version.SeatBillingModel);
         for (var index = 0; index < wanted.Count; index++)
         {
             var request = wanted[index];
@@ -358,6 +367,13 @@ public sealed class PlanService
             RemoveExtraPrices(version, removed.Features.Select(feature => feature.Id));
             version.Applications.Remove(removed);
         }
+
+        // Prices the draft already has follow its new modules and seats. A module added without a price is reported when publishing.
+        var pricedFeatures = catalog.Values
+            .SelectMany(application => application.Features)
+            .ToDictionary(feature => feature.Id, feature => new PlanPricedFeature(feature.ModuleId, feature.IsUsers));
+        foreach (var price in version.Prices)
+            PlanPriceAmounts.Recalculate(version, price, pricedFeatures);
     }
 
     // A published plan's applications are fixed; the same list may be sent back, in any order.
@@ -403,6 +419,8 @@ public sealed class PlanService
                     .Select(feature => new PlanFeatureDto
                     {
                         ApplicationFeatureId = feature.ApplicationFeatureId,
+                        ModuleId = feature.ApplicationFeature.ModuleId,
+                        ModuleName = feature.ApplicationFeature.Module.Name,
                         Code = feature.ApplicationFeature.Code,
                         Name = feature.ApplicationFeature.Name,
                         Kind = feature.ApplicationFeature.Kind,
@@ -456,7 +474,8 @@ public sealed class PlanService
             price.FeatureExtras.RemoveAll(extra => ids.Contains(extra.BillingPlanFeatureId));
     }
 
-    private static void ValidateApplications(List<SavePlanApplicationRequest> applications, Dictionary<Guid, PlanCatalogApplicationDto> catalog)
+    private static void ValidateApplications(
+        List<SavePlanApplicationRequest> applications, Dictionary<Guid, PlanCatalogApplicationDto> catalog, SeatBillingModel seatModel)
     {
         if (applications.Select(application => application.ApplicationId).Distinct().Count() != applications.Count)
             throw ApplicationsStepError("Each application can be in the plan only once.");
@@ -480,7 +499,7 @@ public sealed class PlanService
                 {
                     throw ApplicationsStepError($"{feature.Name} in {application.Name} needs {features[parentId].Name}. Include it too, or leave {feature.Name} out.");
                 }
-                ValidateFeature(application, feature, wantedFeature);
+                ValidateFeature(application, feature, wantedFeature, seatModel);
             }
 
             var enabled = wanted.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeatureId).ToList();
@@ -489,7 +508,8 @@ public sealed class PlanService
         }
     }
 
-    private static void ValidateFeature(PlanCatalogApplicationDto application, PlanCatalogFeatureDto feature, SavePlanFeatureRequest wanted)
+    private static void ValidateFeature(
+        PlanCatalogApplicationDto application, PlanCatalogFeatureDto feature, SavePlanFeatureRequest wanted, SeatBillingModel seatModel)
     {
         var label = $"{feature.Name} in {application.Name}";
         if (feature.Kind == Core.Domain.Entities.FeatureKind.Boolean)
@@ -498,6 +518,11 @@ public sealed class PlanService
                 throw ApplicationsStepError($"{label} is on or off, so it takes no quantity, unlimited or extras.");
             return;
         }
+
+        if (!feature.IsUsers && wanted.MaxAdditionalQuantity != 0)
+            throw ApplicationsStepError($"Only extra users can be sold, so {label} takes no extras. An organization that needs more changes plan.");
+        if (feature.IsUsers && seatModel == SeatBillingModel.PerSeat && (wanted.IsUnlimited || wanted.AdditionalQuantityStep != 1))
+            throw ApplicationsStepError($"{label} is sold per seat, so it can't be unlimited or come in packs.");
 
         if (wanted.IsUnlimited)
         {

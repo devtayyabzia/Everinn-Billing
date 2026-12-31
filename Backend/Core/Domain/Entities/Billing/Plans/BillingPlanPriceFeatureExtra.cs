@@ -2,7 +2,7 @@ using Billing.Core.Domain.Common;
 
 namespace Billing.Core.Domain.Entities.Billing;
 
-/// <summary>Price of one extra unit of a plan feature for one region and gateway; its currency is the price's.</summary>
+/// <summary>Price of one pack of extra users for one region and gateway; its currency is the price's.</summary>
 public class BillingPlanPriceFeatureExtra : IEntity
 {
     public Guid Id { get; set; }

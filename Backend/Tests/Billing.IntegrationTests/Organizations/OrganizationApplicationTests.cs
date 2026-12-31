@@ -24,7 +24,7 @@ public class OrganizationApplicationTests
 
         await LinkAsync(organizationId, Applications.SuitesId, Guid.NewGuid().ToString());
         await LinkAsync(organizationId, Applications.TimeLinksId, Random.Shared.Next(1, 1_000_000).ToString());
-        await LinkAsync(organizationId, Applications.MattermostId, $"k{Guid.NewGuid():N}"[..26]);
+        await LinkAsync(organizationId, Applications.TeamLinksId, $"k{Guid.NewGuid():N}"[..26]);
 
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();

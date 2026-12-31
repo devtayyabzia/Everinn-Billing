@@ -57,7 +57,7 @@ public static class FirstSubscription
                 TenantId = organizationId,
                 BillingInvoiceId = invoiceId,
                 LineType = InvoiceLineType.Plan,
-                Description = $"{plan.Name} plan, {(plan.Interval == BillingInterval.Yearly ? "1 year" : "1 month")}",
+                Description = SubscriptionPlanCopy.PlanLineDescription(plan, version, applications),
                 Quantity = 1,
                 UnitAmount = price.Amount,
                 LineTotal = BillingPricing.LineAmount(1, price.Amount, price.Currency),

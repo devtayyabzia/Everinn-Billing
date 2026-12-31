@@ -8,7 +8,7 @@ The old `tasks/00`–`15` files describe Suite360 and are kept for reference onl
 
 ### Product scope
 
-- This service replaces Suite360 billing. It is the single billing service for every current and future application (Suites, TimeLinks, Mattermost, and later ones).
+- This service replaces Suite360 billing. It is the single billing service for every current and future application (Suites, TimeLinks, TeamLinks, and later ones).
 - Billing owns organizations, plans, subscriptions, invoices, payments and users.
 
 ### Users
@@ -105,13 +105,17 @@ BillingPlan                     Code, Name, Description, Interval (Monthly|Yearl
 - The seat model (per seat or bundle) is chosen **once per plan** (stored on the plan version, decided 2026-12-11) and applies to the users feature of every application in the plan.
 - "Minimum seats" (per-seat plans) and "Included seats" (bundle plans) are labels on the admin screen only. Both are stored as `users.Quantity`.
 - "Additional seats" is stored as `MaxAdditionalQuantity`.
-- The seat model stays (per seat and bundle), but **only as a label** (decided 2026-12-09): both are billed the same way.
+- **The seat model decides how a plan is priced (decided 2026-12-30; replaces "only a label" of 2026-12-09).** Admins create the plans and assign their modules; customers pick a plan, not modules.
+- **Prices belong to modules (decided 2026-12-30).** Each price (region + gateway) has one amount per module in the plan (`BillingPlanPriceModule`). `BillingPlanPrice.Amount` is worked out from them (`PlanPriceAmounts`) and is what subscriptions copy and invoices charge. An application with one module therefore has one price.
+- **Only extra users are sold (decided 2026-12-30).** Projects, boards and other counted features are a fixed number or unlimited. An organization that needs more changes plan. Existing plans stopped selling those packs; a running subscription keeps its copy until it renews.
+- A per-seat plan can have a cap on users; most have none. Without one, `MaxAdditionalQuantity` is `PlanPriceAmounts.NoSeatCap` (100,000). Past a cap the organization changes plan.
+- Plans made before 2026-12-30 became bundles, because they charged one amount whatever their label said. Nobody's price changed. Their amount sits on the module that holds Users until an admin divides it.
 - **Unlimited (decided 2026-12-09):** a feature is made unlimited **in a plan** (`IsUnlimited` on the plan feature, copied to the subscription), never in the application catalog. Only **quota** features can be unlimited. Unlimited means no `Quantity`, no extras, and it always fits.
 
 | Model | `Quantity` | User limit | Bill per period |
 |---|---|---|---|
-| Per seat | Minimum seats | Quantity + additional seats | Plan price + extra seats above Quantity (in packs) × extra seat price |
-| Bundle | Included seats | Quantity + additional seats | Plan price + extra seats above Quantity (in packs) × extra seat price |
+| Per seat | Fewest seats sold | Quantity + additional seats (no cap by default) | Seats × the sum of the module prices, for each application with its own seats |
+| Bundle | Included seats | Quantity + additional seats | The sum of the module prices + extra seats above Quantity (in packs) × extra seat price |
 
 ### Billing period
 

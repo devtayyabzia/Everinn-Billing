@@ -1,5 +1,6 @@
 import type { CompanySize, CreateOrganizationRequest, Industry, OwnerEmailCheck, PlanOption, PlanOptionFeature, ReferralSource } from '@/services/organizations'
 import type { BillingInterval } from '@/services/plans'
+import { isUncapped } from '@/lib/seats'
 
 export type StepKey = 'organization' | 'about' | 'owner' | 'plan' | 'extras' | 'review'
 export type FormErrors = Record<string, string>
@@ -174,6 +175,9 @@ export function extrasAmount(units: number, feature: { additionalQuantityStep: n
 export function packText(feature: { additionalQuantityStep: number, unitLabel: string, name: string }) {
   return feature.additionalQuantityStep > 1 ? `a pack of ${feature.additionalQuantityStep} ${unitLabel(feature)}` : 'each'
 }
+
+/** "up to 5 more", or "as many as you like" in a per-seat plan without a cap. */
+export const moreText = (more: number) => isUncapped(more) ? 'as many as you like' : `up to ${more} more`
 
 /** The plan's features that sell extras, with their application. */
 export function extraFeatures(plan: PlanOption | null) {

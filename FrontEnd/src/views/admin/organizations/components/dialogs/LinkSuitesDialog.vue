@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatDate } from '@/lib/date'
 import { initials } from '@/lib/format/text'
 import { pageError } from '@/lib/forms'
+import { isUncapped } from '@/lib/seats'
 import { getSuitesUsage, linkSuites, listSuitesOrganizations } from '@/services/organizations'
 
 /**
@@ -131,9 +132,11 @@ const statusWarning = computed(() => {
 
 const allFit = computed(() => !!usage.value?.features.every(feature => feature.fits))
 
+const noCap = (feature: SuitesFeatureUsage) => isUncapped((feature.max ?? 0) - (feature.included ?? 0))
 function usedText(feature: SuitesFeatureUsage) {
   if (!feature.inPlan) return `${feature.used} used · Not in the plan`
   if (feature.isUnlimited) return `${feature.used} used · Unlimited`
+  if (noCap(feature)) return `${feature.used} used · No cap`
   return `${feature.used} / ${feature.max}`
 }
 
@@ -144,6 +147,7 @@ function usedPercent(feature: SuitesFeatureUsage) {
 
 function maxDetail(feature: SuitesFeatureUsage) {
   if (!feature.inPlan || feature.isUnlimited) return ''
+  if (noCap(feature)) return `${feature.included} in the plan, no cap`
   return feature.max === feature.included ? 'No extras sold' : `${feature.included} in the plan, up to ${(feature.max ?? 0) - (feature.included ?? 0)} extra`
 }
 

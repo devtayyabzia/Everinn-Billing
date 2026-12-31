@@ -120,7 +120,7 @@ public sealed class SavePlanVersionRequest
     public int TrialDays { get; set; }
 
     // Per seat or bundle, for the whole plan. Locked once the plan is published.
-    public SeatBillingModel SeatBillingModel { get; set; }
+    public SeatBillingModel SeatBillingModel { get; set; } = SeatBillingModel.SeatBundle;
 
     // Left out (null) on an edit, the applications or prices are not touched; an empty list removes them from a draft.
     public List<SavePlanApplicationRequest>? Applications { get; set; }

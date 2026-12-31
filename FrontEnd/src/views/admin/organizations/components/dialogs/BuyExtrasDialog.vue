@@ -12,6 +12,7 @@ import { vScrollToError } from '@/directives/scrollToError'
 import { fieldErrors, pageError } from '@/lib/forms'
 import { formatMoney } from '@/lib/format/money'
 import { buyExtras, getExtrasOptions } from '@/services/organizations'
+import { moreText } from '../../organizationForm'
 import { formatDay } from '../../organizationOptions'
 
 /** Buys extra units for the rest of the current billing period, in whole packs. Open while `open` is true. */
@@ -145,7 +146,7 @@ async function submit() {
               <span class="text-sm font-medium">{{ feature.applicationName }} {{ feature.label }}</span>
               <span class="text-[13px] text-muted-foreground">
                 {{ feature.included }} in the plan<template v-if="feature.held"> + {{ feature.held }} extra</template>
-                · up to {{ feature.moreAllowed }} more<template v-if="step(feature) > 1">, in packs of {{ step(feature) }}</template>
+                · {{ moreText(feature.moreAllowed) }}<template v-if="step(feature) > 1">, in packs of {{ step(feature) }}</template>
               </span>
               <span v-if="usageText(feature)" :class="['text-[13px]', feature.usage! > feature.included + feature.held ? 'text-warning-fg' : 'text-muted-foreground']" data-test="extra-usage">
                 {{ usageText(feature) }}

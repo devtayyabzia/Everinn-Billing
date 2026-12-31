@@ -102,7 +102,7 @@ public class FirstSubscriptionTests
         Assert.Equal(new DateOnly(2026, 12, 27), result.Invoice.DueOn);
         Assert.Equal(result.Invoice.DueOn, result.Invoice.OriginalDueOn);
         Assert.Equal(9_500, result.Invoice.Total);
-        Assert.Equal("Business plan, 1 month", Assert.Single(result.Invoice.Lines).Description);
+        Assert.Equal("Business plan, 1 month, 10 Suites users", Assert.Single(result.Invoice.Lines).Description);
         Assert.Equal("owner@example.com", result.Invoice.PayerEmail);
         Assert.Equal("PAKISTAN", result.Invoice.RegionCodeSnapshot);
     }

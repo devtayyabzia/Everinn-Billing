@@ -1,12 +1,13 @@
 import type { ListState } from '@/api/pagination'
 import type { PaginatedResponse } from '@/api/types'
 import type { CurrencyCode } from '@/lib/currencies'
-import type { FeatureKind } from './applications'
+import type { ApplicationModule, FeatureKind } from './applications'
 import { toPaginationRequest } from '@/api/pagination'
 import { api } from '@/api/http'
 
 export type BillingInterval = 'Monthly' | 'Yearly'
 export type PlanVersionStatus = 'Draft' | 'Published' | 'Retired'
+/** PerSeat: module prices are for each user. SeatBundle: they are for the whole plan with its included users. */
 export type SeatBillingModel = 'PerSeat' | 'SeatBundle'
 /** Active and Inactive are published plans on or off sale; NotOnSale is a draft. */
 export type PlanSale = 'Active' | 'Inactive' | 'NotOnSale'
@@ -36,6 +37,8 @@ export interface Plan {
 /** A feature as the plan includes it (`PlanFeatureDto`). */
 export interface PlanFeature {
   applicationFeatureId: string
+  moduleId: string
+  moduleName: string
   code: string
   name: string
   kind: FeatureKind
@@ -55,6 +58,13 @@ export interface PlanApplication {
   features: PlanFeature[]
 }
 
+/** Per user in a per-seat plan, for the whole plan in a bundle. */
+export interface PlanPriceModule {
+  moduleId: string
+  name: string
+  amount: number
+}
+
 export interface PlanPriceExtra {
   applicationFeatureId: string
   applicationName: string
@@ -70,7 +80,9 @@ export interface PlanPrice {
   gatewayId: string
   gatewayName: string
   currency: CurrencyCode
+  /** For one period with the included users, worked out from the module prices. */
   amount: number
+  modules: PlanPriceModule[]
   isActive: boolean
   createdAt: string
   deactivatedAt?: string | null
@@ -115,8 +127,10 @@ export interface CatalogApplication {
   id: string
   code: string
   name: string
+  modules: ApplicationModule[]
   features: {
     id: string
+    moduleId: string
     code: string
     name: string
     description: string
@@ -140,7 +154,7 @@ export interface SavePlanFeature {
 export interface SavePlanPrice {
   regionId: string
   gatewayId: string
-  amount: number
+  modules: { moduleId: string, amount: number }[]
   extras: { applicationFeatureId: string, amount: number }[]
 }
 
@@ -351,7 +365,7 @@ export interface PlanPrices {
 }
 
 export interface PriceAmounts {
-  amount: number
+  modules: { moduleId: string, amount: number }[]
   extras: { applicationFeatureId: string, amount: number }[]
 }
 

@@ -5,6 +5,7 @@ using Billing.Core.Domain.Entities;
 using Billing.Core.Domain.Entities.Billing;
 using Billing.Infrastructure.Persistence;
 using Billing.IntegrationTests.Infrastructure;
+using Billing.IntegrationTests.Subscriptions;
 using Billing.IntegrationTests.Regions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -197,6 +198,120 @@ public class PlanPricesTests
 
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, save.StatusCode);
+    }
+
+    [Fact]
+    public async Task APerSeatPlan_CostsItsModulesForEveryIncludedSeat_AndAnotherSeatCostsTheSame()
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var setup = await SetUpAsync(admin);
+        await MakePerSeatAsync(admin, setup.PlanId, seats: 3);
+
+        using var withExtra = await SavePricesAsync(admin, setup.PlanId, Price(setup.RegionId, setup.CashId, 200m, 300m));
+        using var response = await SavePricesAsync(admin, setup.PlanId, new
+        {
+            regionId = setup.RegionId, gatewayId = setup.CashId, modules = new[] { new { moduleId = ApplicationModules.TimeLinksAppId, amount = 200m } }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, withExtra.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var data = await DataAsync(response);
+        Assert.Empty(data.GetProperty("extraFeatures").EnumerateArray());
+        var price = Assert.Single(data.GetProperty("prices").EnumerateArray());
+        Assert.Equal(600m, price.GetProperty("amount").GetDecimal());
+        Assert.Equal(200m, Assert.Single(price.GetProperty("modules").EnumerateArray()).GetProperty("amount").GetDecimal());
+        Assert.Equal(200m, Assert.Single(price.GetProperty("extras").EnumerateArray()).GetProperty("amount").GetDecimal());
+
+        // More included seats raise the total of a price the draft already has.
+        await MakePerSeatAsync(admin, setup.PlanId, seats: 4);
+        using var after = await admin.GetAsync($"/api/admin/plans/{setup.PlanId}/prices");
+        Assert.Equal(800m, Assert.Single((await DataAsync(after)).GetProperty("prices").EnumerateArray()).GetProperty("amount").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("one module left out")]
+    [InlineData("a module of another application")]
+    [InlineData("a module twice")]
+    [InlineData("no module prices")]
+    public async Task EveryModuleInThePlan_NeedsExactlyOnePrice(string rule)
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        using var before = await admin.GetAsync($"/api/admin/plans/{planId}/prices");
+        var price = Assert.Single((await DataAsync(before)).GetProperty("prices").EnumerateArray());
+        Assert.Equal(5000m, price.GetProperty("amount").GetDecimal());
+
+        var modules = price.GetProperty("modules").EnumerateArray()
+            .Select(module => new { moduleId = module.GetProperty("moduleId").GetGuid(), amount = 100m }).ToList();
+        if (rule == "one module left out")
+            modules.RemoveAt(1);
+        if (rule == "a module of another application")
+            modules.Add(new { moduleId = ApplicationModules.TimeLinksAppId, amount = 1m });
+        if (rule == "a module twice")
+            modules.Add(modules[0]);
+        using var response = await admin.PutAsJsonAsync($"/api/admin/plans/{planId}/prices/{price.GetProperty("id").GetGuid()}", new
+        {
+            amount = 100m,
+            modules = rule == "no module prices" ? null : modules,
+            extras = new[] { Extra(ApplicationFeatures.SuitesUsersId, 300m) }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Prices", (await FirstErrorAsync(response)).GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task OnlyExtraUsers_CanBeSold()
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        using var plan = await admin.PostAsJsonAsync("/api/admin/plans", new { name = $"Packs {Marker()}", interval = "Monthly" });
+        var planId = (await DataAsync(plan)).GetProperty("id").GetGuid();
+
+        using var response = await admin.PutAsJsonAsync($"/api/admin/plans/{planId}/applications", new
+        {
+            applications = new[]
+            {
+                new
+                {
+                    applicationId = Applications.SuitesId,
+                    features = SuitesPlanFeatures.WithAlwaysOn(
+                        new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
+                        new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 5, additionalQuantityStep = 1 },
+                        SuitesPlanFeatures.On(ApplicationFeatures.SuitesClientManagementId))
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Only extra users", (await FirstErrorAsync(response)).ToString());
+    }
+
+    private static async Task MakePerSeatAsync(HttpClient admin, Guid planId, int seats)
+    {
+        using var current = await admin.GetAsync($"/api/admin/plans/{planId}");
+        var name = (await DataAsync(current)).GetProperty("name").GetString();
+        using var saved = await admin.PutAsJsonAsync($"/api/admin/plans/{planId}", new
+        {
+            name,
+            interval = "Monthly",
+            currentVersion = new
+            {
+                seatBillingModel = "PerSeat",
+                applications = new[]
+                {
+                    new
+                    {
+                        applicationId = Applications.TimeLinksId,
+                        features = new object[]
+                        {
+                            new { applicationFeatureId = ApplicationFeatures.TimeLinksUsersId, isEnabled = true, quantity = seats, maxAdditionalQuantity = 50 - seats, additionalQuantityStep = 1 },
+                            new { applicationFeatureId = ApplicationFeatures.TimeLinksBlurScreenshotsId, isEnabled = true }
+                        }
+                    }
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
     }
 
     private sealed record Setup(Guid PlanId, Guid RegionId, Guid CashId, Guid StripeId);

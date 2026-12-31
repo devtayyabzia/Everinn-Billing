@@ -17,6 +17,18 @@ export interface Application {
   disabledFeatureCount: number
 }
 
+/** A group of features sold and priced together (`ApplicationModuleDto`). */
+export interface ApplicationModule {
+  id: string
+  code: string
+  name: string
+  description: string
+  /** In every plan that includes the application. */
+  isMandatory: boolean
+  /** Modules that must be in a plan for this one to be in it. */
+  requiredModuleIds: string[]
+}
+
 /** One feature of an application (`ApplicationFeatureDto`). The disable fields are set only while it is disabled. */
 export interface ApplicationFeature {
   id: string
@@ -25,7 +37,10 @@ export interface ApplicationFeature {
   description: string
   kind: FeatureKind
   unitLabel: string
+  moduleId: string
+  /** In every plan that includes its module. */
   isMandatory: boolean
+  canBeDisabled: boolean
   /** The feature a plan must include for this one to be included. While the parent is disabled, this one is off too. */
   parentFeatureId?: string | null
   isDisabled: boolean
@@ -43,6 +58,7 @@ export interface ApplicationDetails {
   name: string
   description: string
   isActive: boolean
+  modules: ApplicationModule[]
   features: ApplicationFeature[]
 }
 

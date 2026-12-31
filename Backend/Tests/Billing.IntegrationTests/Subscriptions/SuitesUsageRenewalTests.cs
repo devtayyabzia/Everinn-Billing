@@ -156,7 +156,13 @@ public class SuitesUsageRenewalTests
             {
                 new
                 {
-                    regionId = template.DefaultRegionId, gatewayId = template.CashId, amount = 5000m,
+                    regionId = template.DefaultRegionId, gatewayId = template.CashId,
+                    modules = new[]
+                    {
+                        new { moduleId = ApplicationModules.SuitesCoreId, amount = 0m },
+                        new { moduleId = ApplicationModules.SuitesEmployeeManagementId, amount = 3000m },
+                        new { moduleId = ApplicationModules.SuitesWorkManagementId, amount = 2000m }
+                    },
                     extras = new[] { new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, amount = 300m } }
                 }
             }

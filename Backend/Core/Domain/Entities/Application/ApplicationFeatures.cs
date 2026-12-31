@@ -60,8 +60,8 @@ public static class ApplicationFeatures
     public static readonly Guid TimeLinksProjectManagementId = Guid.Parse("fb25e806-7392-415d-8e04-50923f61bd48");
     #endregion
 
-    #region Mattermost
-    public static readonly Guid MattermostUsersId = Guid.Parse("d2e7b9f4-6c18-4a35-b1d0-9f3a8e5c2b47");
+    #region TeamLinks
+    public static readonly Guid TeamLinksUsersId = Guid.Parse("d2e7b9f4-6c18-4a35-b1d0-9f3a8e5c2b47");
     #endregion
 
     public static ApplicationFeature[] FeatureSet() =>
@@ -105,8 +105,8 @@ public static class ApplicationFeatures
         Boolean(TimeLinksProjectManagementId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, ProjectManagementCode, "Project Management", "Project administration: create projects, assign members, set budgets and manage project settings.", 5),
         #endregion
 
-        #region Mattermost
-        Users(MattermostUsersId, ApplicationModules.MattermostAppId, Applications.MattermostId)
+        #region TeamLinks
+        Users(TeamLinksUsersId, ApplicationModules.TeamLinksAppId, Applications.TeamLinksId)
         #endregion
     ];
 

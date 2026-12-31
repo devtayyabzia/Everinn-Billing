@@ -50,6 +50,8 @@ public sealed class PlanApplicationDto
 public sealed class PlanFeatureDto
 {
     public Guid ApplicationFeatureId { get; set; }
+    public Guid ModuleId { get; set; }
+    public string ModuleName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public FeatureKind Kind { get; set; }

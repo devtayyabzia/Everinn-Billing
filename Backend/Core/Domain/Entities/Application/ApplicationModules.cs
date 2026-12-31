@@ -12,7 +12,7 @@ public static class ApplicationModules
     public static readonly Guid SuitesAssetsId = Guid.Parse("82aa9433-0096-4914-8831-362ad5824d56");
     public static readonly Guid SuitesPayrollId = Guid.Parse("ee55b499-0a71-4663-9405-fefa06f524ba");
     public static readonly Guid TimeLinksAppId = Guid.Parse("0ddb86cc-b267-46d8-be57-f47b00129185");
-    public static readonly Guid MattermostAppId = Guid.Parse("e49bcdcd-d101-4917-a018-dca5f46403c5");
+    public static readonly Guid TeamLinksAppId = Guid.Parse("e49bcdcd-d101-4917-a018-dca5f46403c5");
 
     public static ApplicationModule[] ModuleSet() =>
     [
@@ -25,7 +25,7 @@ public static class ApplicationModules
         Module(SuitesAssetsId, Applications.SuitesId, "assets", "Assets", "Company assets and who holds them.", 6, isMandatory: false, SuitesEmployeeManagementId),
         Module(SuitesPayrollId, Applications.SuitesId, "payroll", "Payroll", "Salaries and loans.", 7, isMandatory: false, SuitesEmployeeManagementId),
         Module(TimeLinksAppId, Applications.TimeLinksId, "app", "App", "Everything in TimeLinks.", 0, isMandatory: true),
-        Module(MattermostAppId, Applications.MattermostId, "app", "App", "Everything in Mattermost.", 0, isMandatory: true)
+        Module(TeamLinksAppId, Applications.TeamLinksId, "app", "App", "Everything in TeamLinks.", 0, isMandatory: true)
     ];
 
     private static ApplicationModule Module(
