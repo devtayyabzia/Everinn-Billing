@@ -314,20 +314,33 @@ public sealed class PaymentService
     private static ModelValidationException Refuse(string key, string message) => new([(key, message)]);
 
     /// <summary>
-    /// Records a successful online (Polar) payment. Called by the webhook handler after signature verification
-    /// and idempotency check. The invoice must be Open or Overdue; the caller handles Paid (already done).
+    /// Records a payment an online gateway (Polar) received. The same order can be reported any number of times and counts
+    /// once. An invoice that is already paid, or closed, cannot use the money: it is kept as money we owe the
+    /// organization, and our team is emailed to refund it.
     /// </summary>
-    internal async Task ApplyOnlinePaymentAsync(Guid invoiceId, Guid gatewayId, string externalOrderId, DateTime paidAt, CancellationToken ct = default)
+    internal async Task ApplyOnlinePaymentAsync(Guid invoiceId, Guid gatewayId, OnlinePayment online, CancellationToken ct = default)
     {
+        // Another payment or change of the same invoice can win the save. The next try sees what it did.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (await TryApplyOnlinePaymentAsync(invoiceId, gatewayId, online, ct) != PaymentSaveResult.InvoiceChanged)
+                return;
+        }
+        throw new UserVisibleException(ChangedMessage, showToast: true);
+    }
+
+    // ReferenceUsed means the order was already recorded.
+    private async Task<PaymentSaveResult> TryApplyOnlinePaymentAsync(Guid invoiceId, Guid gatewayId, OnlinePayment online, CancellationToken ct)
+    {
+        if (await _payments.AnyBySpec(new PaymentSpecification { BillingGatewayId = gatewayId, ExternalPaymentId = online.OrderId, IgnoreQueryFilters = true }))
+            return PaymentSaveResult.ReferenceUsed;
+
         var invoice = await _invoices.GetBySpec(
             new InvoiceSpecification { Id = invoiceId, IgnoreQueryFilters = true, IncludeLines = true, AsNoTracking = false })
             ?? throw new NotFoundException("Invoice", invoiceId);
 
-        if (invoice.Status == InvoiceStatus.Paid)
-            return; // idempotent
-
         if (invoice.Status is not (InvoiceStatus.Open or InvoiceStatus.Overdue))
-            throw new UserVisibleException(NotPayableMessage, showToast: true);
+            return await CreditOnlinePaymentAsync(invoice, gatewayId, online, ct);
 
         var subscription = await _subscriptions.GetBySpec(new SubscriptionSpecification
         {
@@ -337,7 +350,7 @@ public sealed class PaymentService
             AsNoTracking = false
         }) ?? throw new NotFoundException("Subscription", invoice.TenantSubscriptionId);
 
-        var paidOn = DateOnly.FromDateTime(paidAt.ToUniversalTime());
+        var paidOn = DateOnly.FromDateTime(online.PaidAt);
         var invoiceExtras = subscription.FeatureAdjustments
             .Where(extra => extra.BillingInvoiceId == invoice.Id && extra.Status == FeatureAdjustmentStatus.PendingPayment)
             .ToList();
@@ -351,9 +364,9 @@ public sealed class PaymentService
             Amount = invoice.Total,
             Currency = invoice.Currency,
             Status = PaymentStatus.Succeeded,
-            CreatedAt = paidAt,
-            PaidAt = paidAt,
-            ExternalPaymentId = externalOrderId
+            CreatedAt = online.PaidAt,
+            PaidAt = online.PaidAt,
+            ExternalPaymentId = online.OrderId
         };
 
         var trialEnded = EndsTrial(subscription, paidOn);
@@ -366,9 +379,48 @@ public sealed class PaymentService
 
         using var transaction = _payments.BeginTransaction();
         var result = await _payments.SaveRecordedAsync(payment, ct);
-        if (result == PaymentSaveResult.InvoiceChanged)
-            return; // concurrent payment: ignore, it's already handled
-        await transaction.CommitAsync(ct);
+        if (result == PaymentSaveResult.Saved)
+            await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<PaymentSaveResult> CreditOnlinePaymentAsync(BillingInvoice invoice, Guid gatewayId, OnlinePayment online, CancellationToken ct)
+    {
+        var amount = online.Amount ?? invoice.Total;
+        var currency = online.Currency ?? invoice.Currency;
+        var reason = invoice.Status == InvoiceStatus.Paid
+            ? $"Invoice {invoice.Number} was already paid."
+            : $"Invoice {invoice.Number} was {invoice.Status.ToString().ToLowerInvariant()} when it was paid.";
+        var payment = new BillingInvoicePayment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = invoice.TenantId,
+            BillingInvoiceId = invoice.Id,
+            BillingGatewayId = gatewayId,
+            Amount = amount,
+            Currency = currency,
+            Status = PaymentStatus.Credited,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime,
+            PaidAt = online.PaidAt,
+            FailureReason = reason,
+            ExternalPaymentId = online.OrderId
+        };
+        var credit = new CustomerBalanceEntry
+        {
+            Id = Guid.NewGuid(),
+            TenantId = invoice.TenantId,
+            Amount = amount,
+            Currency = currency,
+            BillingInvoiceId = invoice.Id,
+            Description = $"{reason} Online payment {online.OrderId}.",
+            CreatedAt = payment.CreatedAt
+        };
+
+        var organization = await GetOrganization(invoice.TenantId);
+        var company = await _company.GetProfileAsync(ct);
+        if (!string.IsNullOrWhiteSpace(company?.Email))
+            await _emails.QueueAsync(company.Email, company.Name, new UnusedPaymentEmail(
+                organization.Name, invoice.Number, CurrencyRules.Format(amount, currency), online.OrderId, reason), invoice.Id);
+        return await _payments.SaveCreditedAsync(payment, credit, ct);
     }
 }
-

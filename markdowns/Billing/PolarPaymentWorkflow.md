@@ -91,6 +91,10 @@ The subscription's cycle ends. The daily renewal job issues a renewal invoice.
 | 5d | **403 OffSessionChargesNotEnabled** | Polar flag not enabled. Logs a warning. Falls back: emails customer the invoice email with Pay now link |
 | 3b | **No saved card** | Issues invoice at Cash price instead. Emails customer a Cash payment instruction |
 
+**If the result is not known** (decided 2026-12-31): when Polar does not answer the finalize call, fails, or answers that the payment is still running, billing reads the order. If it is not paid, the card may still be charged, so nobody is asked to pay. A job asks Polar again after 15 minutes: paid → the invoice is marked paid, as the webhook would; not paid → the owner gets the invoice email with the Pay link; Polar cannot tell yet → the job tries again, up to 10 times. The Polar access token needs the `orders:read` scope for this.
+
+**Pay now asks Polar first:** before opening a checkout, billing looks for an order already made for the invoice. A paid one marks the invoice paid and a running one asks the customer to wait. If Polar does not answer the question, the checkout still opens.
+
 **If not paid by the due date:** the daily job expires the invoice and cancels the subscription (Grace → Cancelled), same as Cash.
 
 ---
@@ -217,18 +221,29 @@ Polar POSTs to `POST /api/webhooks/polar`.
 |---|---|
 | 1 | Reads `webhook-id`, `webhook-timestamp`, `webhook-signature` headers |
 | 2 | Verifies the signature using `Payment:Polar:WebhookSecret` (Standard Webhooks HMAC-SHA256) |
-| 3 | Checks `webhook-id` against stored webhook ids. Duplicate → 200, do nothing |
-| 4 | Stores `webhook-id` |
+| 3 | Checks `webhook-id` against the events already handled. Duplicate → 200, do nothing. An event that failed before is tried again |
+| 4 | Stores `webhook-id` with how handling it ended |
 | 5 | Reads `type` |
 
 | Event | Action |
 |---|---|
-| `order.paid` | Find invoice by `metadata.invoice_id`. If Paid → ignore (idempotent). Otherwise record payment and activate (see per-case rules above) |
+| `order.paid` | Find invoice by `metadata.invoice_id`. An order already recorded → ignore. Open or Overdue → record the payment and activate (see per-case rules above). Already Paid by another order, Expired or Cancelled → keep the money as owed to the organization (see below) |
 | `order.refunded` | Record the refund on the payment row. Flag for admin. No automatic reversal of the subscription (manual process) |
 | `dispute.created` | Write a `BillingWebhookEvent` row (gateway=Polar, type=dispute.created, invoice id from `metadata.invoice_id` if present). Flag the organization for admin review — no automated action taken |
 | Anything else | 200, ignore |
 
-Always return 200. Polar retries on non-200. Returning 200 on a duplicate or unrecognised event prevents infinite retries.
+Changed 2026-12-31: a payment that could not be saved for a passing reason (such as the database failing) returns 503, and Polar sends it again, up to 10 times. Everything else returns 200, including a duplicate, an unrecognised event and a payment of an unknown invoice, because sending those again would not help. Polar switches the endpoint off after 10 events in a row that failed every try, so check the endpoint in Polar after a long outage. Any event can be sent again from the delivery log in Polar.
+
+### Payments the invoice cannot use
+
+A second payment of a paid invoice, or a payment of an Expired or Cancelled one, is never ignored:
+
+- A `BillingInvoicePayment` with the status `Credited` holds the Polar order id, so the same order counts once.
+- A `CustomerBalanceEntry` records the amount the customer really paid, tax included.
+- Our company address gets an email naming the organization, invoice, amount and Polar order. No email is sent when the company profile has no address.
+- The organization's payments list shows it as money to refund or credit. It does not count as paid or owed.
+
+The refund itself is made by hand in Polar.
 
 ---
 

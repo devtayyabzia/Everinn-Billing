@@ -12,6 +12,12 @@ public sealed class PaymentRepository : GenericRepository<BillingInvoicePayment>
     {
     }
 
+    public Task<PaymentSaveResult> SaveCreditedAsync(BillingInvoicePayment payment, CustomerBalanceEntry credit, CancellationToken cancellationToken = default)
+    {
+        _context.CustomerBalanceEntries.Add(credit);
+        return SaveRecordedAsync(payment, cancellationToken);
+    }
+
     public async Task<PaymentSaveResult> SaveRecordedAsync(BillingInvoicePayment payment, CancellationToken cancellationToken = default)
     {
         _context.BillingInvoicePayments.Add(payment);

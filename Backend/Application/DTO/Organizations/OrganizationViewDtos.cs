@@ -222,7 +222,9 @@ public enum LedgerEntryType
     /// <summary>A payment was received.</summary>
     Payment = 1,
     /// <summary>An unpaid invoice was cancelled or expired: it is no longer owed.</summary>
-    Closed = 2
+    Closed = 2,
+    /// <summary>A payment its invoice could not use: money we owe the organization.</summary>
+    Credit = 3
 }
 
 public sealed class LedgerEntryDto

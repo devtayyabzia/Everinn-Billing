@@ -7,7 +7,9 @@ public enum PaymentStatus
 {
     Pending = 0,
     Succeeded = 1,
-    Failed = 2
+    Failed = 2,
+    /// <summary>Really received, but the invoice did not need it (already paid, or closed). The money is owed back as a CustomerBalanceEntry.</summary>
+    Credited = 3
 }
 
 public class BillingInvoicePayment : IEntity, ITenant, IFinancialRecord

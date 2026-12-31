@@ -1,5 +1,6 @@
 ﻿using System.Net.Http.Json;
 using Billing.Application.Abstractions;
+using Billing.Application.Exceptions;
 using Billing.Application.Services;
 using Billing.Core.Domain.Billing;
 using Billing.Core.Domain.Entities;
@@ -26,6 +27,8 @@ public class PolarRenewalTests
         _factory.Polar.HasSavedCard = false;
         _factory.Polar.ChargeResult = new PolarChargeResult(true, false, false, null);
         _factory.Polar.ThrowOnCharge = false;
+        _factory.Polar.ThrowOnOrders = false;
+        _factory.Polar.Orders.Clear();
         _factory.Polar.ChargedInvoiceIds.Clear();
         _factory.Polar.CreatedCustomerIds.Clear();
     }
@@ -181,6 +184,91 @@ public class PolarRenewalTests
         Assert.NotNull(email);
     }
 
+    // ── Result of the charge not known ────────────────────────────────────────
+
+    [Fact]
+    public async Task ARenewal_WhenTheChargeResultIsUnknown_AsksNobodyToPay_AndIsCheckedLater()
+    {
+        var (org, invoice) = await UnknownChargeAsync();
+
+        Assert.Equal(InvoiceStatus.Open, invoice.Status);
+        Assert.Contains(invoice.Id, _factory.Jobs.PaymentChecks);
+        Assert.Empty(await RenewalEmailsAsync(invoice.Id));
+        Assert.Equal(SubscriptionStatus.Grace, (await ReadAsync(org)).Status);
+    }
+
+    [Fact]
+    public async Task AnUnknownCharge_ThatPolarSaysIsPaid_PaysTheInvoice_AndTheLateWebhookChangesNothing()
+    {
+        var (org, invoice) = await UnknownChargeAsync();
+        _factory.Polar.Orders[invoice.Id] = [Order("order_a_" + invoice.Id, "paid"), Order("order_b_" + invoice.Id, "draft")];
+
+        await CheckUnknownChargeAsync(invoice.Id);
+        var body = System.Text.Json.JsonSerializer.Serialize(new { type = "order.paid", data = new { id = "order_a_" + invoice.Id, metadata = new { invoice_id = invoice.Id } } });
+        using (var scope = _factory.Services.CreateScope())
+            Assert.Equal(WebhookResult.Done, await scope.ServiceProvider.GetRequiredService<PolarWebhookService>().ProcessAsync($"evt_{Guid.NewGuid():N}", "order.paid", body));
+
+        var current = await ReadAsync(org);
+        Assert.Equal(InvoiceStatus.Paid, RenewalInvoice(current).Status);
+        Assert.Equal(SubscriptionStatus.Active, current.Status);
+        Assert.StartsWith("Payment received", Assert.Single(await RenewalEmailsAsync(invoice.Id)).Subject);
+        Assert.False(await HasCreditAsync(invoice.Id));
+    }
+
+    [Fact]
+    public async Task AnUnknownCharge_ThatPolarSaysIsNotPaid_EmailsThePayLink()
+    {
+        var (_, invoice) = await UnknownChargeAsync();
+        _factory.Polar.Orders[invoice.Id] = [Order("order_" + invoice.Id, "draft")];
+
+        await CheckUnknownChargeAsync(invoice.Id);
+
+        Assert.Contains($"/pay/{invoice.Id}", Assert.Single(await RenewalEmailsAsync(invoice.Id)).HtmlBody);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUnknownCharge_ThatPolarCannotSettleYet_IsTriedAgain_WithNoEmail(bool polarFailing)
+    {
+        var (_, invoice) = await UnknownChargeAsync();
+        _factory.Polar.ThrowOnOrders = polarFailing;
+        _factory.Polar.Orders[invoice.Id] = [Order("order_" + invoice.Id, "pending")];
+
+        await Assert.ThrowsAnyAsync<Exception>(() => CheckUnknownChargeAsync(invoice.Id));
+
+        Assert.Empty(await RenewalEmailsAsync(invoice.Id));
+    }
+
+    [Theory]
+    [InlineData("paid", PolarPaymentService.AlreadyPaidMessage, InvoiceStatus.Paid)]
+    [InlineData("pending", PolarPaymentService.BeingPaidMessage, InvoiceStatus.Open)]
+    public async Task PayNow_WhenPolarAlreadyHasAPayment_DoesNotTakeAnother(string orderStatus, string message, InvoiceStatus expected)
+    {
+        var (org, invoice) = await UnknownChargeAsync();
+        _factory.Polar.Orders[invoice.Id] = [Order("order_" + invoice.Id, orderStatus)];
+
+        var refused = await Assert.ThrowsAsync<UserVisibleException>(() => CheckoutAsync(invoice.Id));
+
+        Assert.Equal(message, refused.Message);
+        Assert.Equal(expected, RenewalInvoice(await ReadAsync(org)).Status);
+    }
+
+    [Theory]
+    [InlineData("polar failing")]
+    [InlineData("declined")]
+    [InlineData("stuck")]
+    public async Task PayNow_WhenPolarHasNoPayment_OrCannotSay_StillOpensTheCheckout(string polar)
+    {
+        var (_, invoice) = await UnknownChargeAsync();
+        _factory.Polar.ThrowOnOrders = polar == "polar failing";
+        _factory.Polar.Orders[invoice.Id] = polar == "stuck"
+            ? [Order("order_" + invoice.Id, "pending") with { CreatedAt = DateTime.UtcNow.AddHours(-2) }]
+            : [Order("order_" + invoice.Id, "draft")];
+
+        Assert.NotEmpty(await CheckoutAsync(invoice.Id));
+    }
+
     // ── Plan switched off ─────────────────────────────────────────────────────
 
     [Fact]
@@ -214,6 +302,47 @@ public class PolarRenewalTests
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private sealed record Org(Guid OrganizationId, Guid PlanId, string OwnerEmail);
+
+    private static PolarOrder Order(string id, string status) => new(id, status, 1000m, "pkr", null, DateTime.UtcNow);
+
+    // A renewal whose saved card may or may not have been charged.
+    private async Task<(Org Org, BillingInvoice Invoice)> UnknownChargeAsync()
+    {
+        _factory.Polar.HasSavedCard = true;
+        _factory.Polar.ChargeResult = new PolarChargeResult(false, false, false, null, OutcomeUnknown: true);
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var org = await PaidOrganizationAsync(admin);
+        await SetPolarCustomerIdAsync(org.OrganizationId);
+        await EndCycleAsync(org);
+        await RenewAsync();
+        return (org, RenewalInvoice(await ReadAsync(org)));
+    }
+
+    private async Task CheckUnknownChargeAsync(Guid invoiceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<PolarPaymentService>().CheckUnknownChargeAsync(invoiceId);
+    }
+
+    private async Task<string> CheckoutAsync(Guid invoiceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<PolarPaymentService>().CreateCheckoutSessionAsync(invoiceId);
+    }
+
+    private async Task<List<Billing.Core.Domain.Entities.Emails.EmailOutboxMessage>> RenewalEmailsAsync(Guid invoiceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().EmailOutboxMessages.AsNoTracking()
+            .Where(email => email.AttachedInvoiceId == invoiceId).ToListAsync();
+    }
+
+    private async Task<bool> HasCreditAsync(Guid invoiceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().CustomerBalanceEntries.IgnoreQueryFilters()
+            .AnyAsync(entry => entry.BillingInvoiceId == invoiceId);
+    }
 
     private async Task<Org> PaidOrganizationAsync(HttpClient admin)
     {

@@ -553,7 +553,9 @@ Vue 3 + TypeScript + Vite in `FrontEnd/`, UI from shadcn-vue (Tailwind CSS 4, Re
 - **PlanChange invoices:** email at creation; saved card is NOT auto-charged (manual trigger only, later improvement).
 - **Extras invoices (changed 2026-12-21):** charged like a renewal. With a saved card the card is charged as soon as the invoice is saved, and the order.paid webhook marks it paid and emails the owner that it was paid (no invoice email). No saved card, Polar failing or card charges not enabled: the extras invoice email with the pay link. A decline sends the payment-failed email, a bank check the action-required email.
 - **Webhook** (`POST /api/webhooks/polar`): Standard Webhooks HMAC-SHA256 signature; `BillingWebhookEvent` table for idempotency. `order.paid` activates; `order.refunded` flags for admin; `dispute.created` writes a webhook event row and flags the organization for admin review; anything else ignored with 200.
-- **Late payment on expired invoice:** recorded in `CustomerBalanceEntry`, flagged for admin — subscription not reactivated.
+- **Late payment on expired invoice:** recorded in `CustomerBalanceEntry`, flagged for admin — subscription not reactivated. Built 2026-12-31, together with a second payment of a paid invoice: the flag is an email to our company address and a line in the organization's payments list.
+- **Failed webhooks (2026-12-31):** a payment that could not be saved answers 503 so Polar sends it again; before, it was answered 200 and lost.
+- **Unknown charge result (2026-12-31):** when Polar does not say whether the saved card was charged, nobody is asked to pay until Polar has been asked again. Details in `PolarPaymentWorkflow.md`.
 - **Plan switched off mid-payment:** `BillingInvoicePayment` Failed, payment to `CustomerBalanceEntry`.
 - **Gateway disabled after checkout started:** webhook still processed (gateway confirmations always honored).
 - **Amount = 0:** marked Paid immediately, no Polar call.

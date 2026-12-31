@@ -21,10 +21,14 @@ public sealed class PolarClient : IPolarClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public PolarClient(IOptions<PolarConfig> config)
+    public PolarClient(IOptions<PolarConfig> config) : this(config, new HttpClientHandler())
+    {
+    }
+
+    public PolarClient(IOptions<PolarConfig> config, HttpMessageHandler handler)
     {
         _config = config.Value;
-        _http = new HttpClient { BaseAddress = new Uri(_config.BaseUrl) };
+        _http = new HttpClient(handler) { BaseAddress = new Uri(_config.BaseUrl) };
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _config.AccessToken);
         _http.DefaultRequestHeaders.Add("Polar-Version", "2026-10");
     }
@@ -101,15 +105,26 @@ public sealed class PolarClient : IPolarClient
             throw new UserVisibleException(await ErrorMessageAsync(created, ct));
 
         var order = await Deserialize<PolarOrderResponse>(created, ct);
-        var finalized = await PostAsync($"orders/{order.Id}/finalize", new { }, ct);
-        var body = await finalized.Content.ReadAsStringAsync(ct);
-        var statusCode = (int)finalized.StatusCode;
+        int statusCode;
+        string body;
+        try
+        {
+            // From here the card can be charged, so a caller that stops waiting must not cut the answer off.
+            var finalized = await PostAsync($"orders/{order.Id}/finalize", new { }, CancellationToken.None);
+            body = await finalized.Content.ReadAsStringAsync(CancellationToken.None);
+            statusCode = (int)finalized.StatusCode;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
+        {
+            return await ReadUnknownChargeAsync(order.Id);
+        }
 
-        if (statusCode == 200)
-            return new PolarChargeResult(ReadString(body, "status") == "paid", false, false, null);
+        if (statusCode == 200 && ReadString(body, "status") == "paid")
+            return new PolarChargeResult(true, false, false, null);
 
-        if (statusCode >= 500)
-            throw new UserVisibleException(ReadFailure(body).Message);
+        // Neither paid nor refused: still being taken, already being finalized, or Polar failed on the way.
+        if (statusCode is 200 or 409 or >= 500)
+            return await ReadUnknownChargeAsync(order.Id);
 
         var code = ErrorCode(body);
         if (statusCode == 402 && code.Contains("PaymentActionRequired", StringComparison.OrdinalIgnoreCase))
@@ -122,6 +137,34 @@ public sealed class PolarClient : IPolarClient
             return new PolarChargeResult(false, false, true, null);
 
         throw new UserVisibleException(ReadFailure(body).Message);
+    }
+
+    // Only "paid" is a sure answer here: an order still a draft may be paid a moment later.
+    private async Task<PolarChargeResult> ReadUnknownChargeAsync(string orderId)
+    {
+        var paid = false;
+        try
+        {
+            var response = await _http.GetAsync($"orders/{orderId}", CancellationToken.None);
+            paid = response.IsSuccessStatusCode
+                && ReadString(await response.Content.ReadAsStringAsync(CancellationToken.None), "status") == "paid";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
+        {
+            // Still unknown.
+        }
+        return new PolarChargeResult(paid, false, false, null, OutcomeUnknown: !paid);
+    }
+
+    public async Task<List<PolarOrder>> GetInvoiceOrdersAsync(Guid invoiceId, CancellationToken ct = default)
+    {
+        var response = await _http.GetAsync($"orders/?metadata[invoice_id]={invoiceId}&limit=100", ct);
+        if (!response.IsSuccessStatusCode)
+            throw new UserVisibleException(await ErrorMessageAsync(response, ct));
+        var orders = await Deserialize<PolarOrdersResponse>(response, ct);
+        return orders.Items
+            .Select(order => new PolarOrder(order.Id, order.Status, order.TotalAmount / 100m, order.Currency, order.CustomerId, order.CreatedAt.UtcDateTime))
+            .ToList();
     }
 
     public async Task<bool> HasSavedPaymentMethodAsync(string customerId, CancellationToken ct = default)
@@ -247,6 +290,14 @@ public sealed class PolarClient : IPolarClient
 
     private sealed record PolarCustomerResponse([property: JsonPropertyName("id")] string Id);
     private sealed record PolarOrderResponse([property: JsonPropertyName("id")] string Id);
+    private sealed record PolarOrdersResponse([property: JsonPropertyName("items")] List<PolarOrderItem> Items);
+    private sealed record PolarOrderItem(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("status")] string Status,
+        [property: JsonPropertyName("total_amount")] long TotalAmount,
+        [property: JsonPropertyName("currency")] string Currency,
+        [property: JsonPropertyName("customer_id")] string? CustomerId,
+        [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
     private sealed record PolarCheckoutResponse(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("url")] string Url);

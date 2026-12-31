@@ -351,6 +351,24 @@ public sealed class OrganizationReadService
             }, -payment.Amount));
         }
 
+        // Never part of what is paid or owed: no invoice needed this money.
+        var credited = await _payments.GetListBySpec(
+            new PaymentSpecification { TenantId = id, Status = PaymentStatus.Credited, IgnoreQueryFilters = true },
+            payment => new { payment.BillingInvoiceId, payment.Amount, payment.Currency, payment.PaidAt, payment.CreatedAt, payment.ExternalPaymentId, payment.FailureReason });
+        foreach (var payment in credited)
+        {
+            var at = payment.PaidAt ?? payment.CreatedAt;
+            entries.Add((at, 3, new LedgerEntryDto
+            {
+                Type = LedgerEntryType.Credit,
+                Date = at,
+                What = $"{CurrencyRules.Format(payment.Amount, payment.Currency)} received that no invoice needed",
+                Detail = $"To refund or credit · {payment.FailureReason} · reference {payment.ExternalPaymentId}",
+                InvoiceId = payment.BillingInvoiceId,
+                InvoiceNumber = numbers.GetValueOrDefault(payment.BillingInvoiceId) ?? ""
+            }, 0));
+        }
+
         // A payment has a date but no time, so within a day invoices come before payments.
         var ordered = entries.OrderBy(entry => entry.At.Date).ThenBy(entry => entry.Order).ThenBy(entry => entry.At).ToList();
         decimal balance = 0;
@@ -367,8 +385,8 @@ public sealed class OrganizationReadService
         var term = request?.SearchTerm?.Trim().ToLowerInvariant();
         var shown = ordered.Select(entry => entry.Entry).Where(entry =>
             (string.IsNullOrEmpty(type) || (string.Equals(type, "payment", StringComparison.OrdinalIgnoreCase)
-                ? entry.Type == LedgerEntryType.Payment
-                : string.Equals(type, "invoice", StringComparison.OrdinalIgnoreCase) ? entry.Type != LedgerEntryType.Payment : true))
+                ? entry.Type is LedgerEntryType.Payment or LedgerEntryType.Credit
+                : string.Equals(type, "invoice", StringComparison.OrdinalIgnoreCase) ? entry.Type is LedgerEntryType.Invoice or LedgerEntryType.Closed : true))
             && (from == null || DateOnly.FromDateTime(entry.Date) >= from)
             && (to == null || DateOnly.FromDateTime(entry.Date) <= to)
             && (string.IsNullOrEmpty(term) || (entry.What + " " + entry.Detail).ToLowerInvariant().Contains(term))).ToList();

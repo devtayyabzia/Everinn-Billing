@@ -183,7 +183,7 @@ export interface OrganizationInvoiceDetails extends Omit<OrganizationInvoice, 'g
   }[]
 }
 
-export type LedgerEntryType = 'Invoice' | 'Payment' | 'Closed'
+export type LedgerEntryType = 'Invoice' | 'Payment' | 'Closed' | 'Credit'
 
 export interface LedgerEntry {
   type: LedgerEntryType

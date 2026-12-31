@@ -12,6 +12,10 @@ public sealed class FakePolarClient : IPolarClient
     public PolarChargeResult ChargeResult { get; set; } = new(true, false, false, null);
     public bool ThrowOnCharge { get; set; } = false;
 
+    /// <summary>What Polar has per invoice. An invoice not listed has no orders.</summary>
+    public Dictionary<Guid, List<PolarOrder>> Orders { get; } = [];
+    public bool ThrowOnOrders { get; set; } = false;
+
     public List<string> CreatedCustomerIds { get; } = [];
     public List<Guid> ChargedInvoiceIds { get; } = [];
 
@@ -32,6 +36,9 @@ public sealed class FakePolarClient : IPolarClient
             throw new HttpRequestException("Polar is unavailable.");
         return Task.FromResult(ChargeResult);
     }
+
+    public Task<List<PolarOrder>> GetInvoiceOrdersAsync(Guid invoiceId, CancellationToken ct = default)
+        => ThrowOnOrders ? throw new HttpRequestException("Polar is unavailable.") : Task.FromResult(Orders.GetValueOrDefault(invoiceId) ?? []);
 
     public Task<bool> HasSavedPaymentMethodAsync(string customerId, CancellationToken ct = default)
         => Task.FromResult(HasSavedCard);

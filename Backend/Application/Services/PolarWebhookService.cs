@@ -1,10 +1,22 @@
 using System.Text.Json.Nodes;
 using Billing.Application.Abstractions;
+using Billing.Application.Common;
+using Billing.Application.Exceptions;
 using Billing.Application.Specifications;
 using Billing.Core.Domain.Entities.Billing;
 using Microsoft.Extensions.Logging;
 
 namespace Billing.Application.Services;
+
+public enum WebhookResult
+{
+    /// <summary>Handled, now or earlier, or nothing to do.</summary>
+    Done,
+    /// <summary>Not handled, and sending it again would not help. The row keeps the error.</summary>
+    Rejected,
+    /// <summary>Failed for now. Polar must send it again.</summary>
+    Failed
+}
 
 public sealed class PolarWebhookService
 {
@@ -35,19 +47,17 @@ public sealed class PolarWebhookService
         => _polar.VerifyWebhookSignature(webhookId, webhookTimestamp, webhookSignature, rawBody);
 
     /// <summary>
-    /// Processes one webhook event. Idempotent: a duplicate event (same gateway + externalEventId) is ignored.
-    /// Returns false when the event is already processed, true when it was handled or intentionally skipped.
+    /// Processes one webhook event. An event already handled is ignored; one that failed before is tried again.
     /// </summary>
-    public async Task<bool> ProcessAsync(string externalEventId, string eventType, string rawBody, CancellationToken ct = default)
+    public async Task<WebhookResult> ProcessAsync(string externalEventId, string eventType, string rawBody, CancellationToken ct = default)
     {
         var gateway = await _gateways.GetBySpec(new GatewaySpecification { Code = BillingGateways.Polar })
             ?? throw new InvalidOperationException("Polar gateway not found in database.");
 
         // Idempotency: check whether this event was already processed.
         if (await _webhookEvents.IsAlreadyProcessedAsync(BillingGateways.Polar, externalEventId, ct))
-            return false;
+            return WebhookResult.Done;
 
-        // Record the event (pending) so duplicates arriving in parallel see it.
         var webhookEvent = new BillingWebhookEvent
         {
             Id = Guid.NewGuid(),
@@ -57,10 +67,11 @@ public sealed class PolarWebhookService
             ReceivedAt = DateTime.UtcNow
         };
 
+        var result = WebhookResult.Done;
         switch (eventType)
         {
             case "order.paid":
-                await HandleOrderPaidAsync(webhookEvent, rawBody, gateway.Id, ct);
+                result = await HandleOrderPaidAsync(webhookEvent, rawBody, gateway.Id, ct);
                 break;
 
             case "order.refunded":
@@ -79,13 +90,13 @@ public sealed class PolarWebhookService
                 break;
         }
 
-        await _webhookEvents.Add(webhookEvent);
-        return true;
+        await _webhookEvents.SaveResultAsync(webhookEvent, ct);
+        return result;
     }
 
     #region Private helpers
 
-    private async Task HandleOrderPaidAsync(BillingWebhookEvent webhookEvent, string rawBody, Guid gatewayId, CancellationToken ct)
+    private async Task<WebhookResult> HandleOrderPaidAsync(BillingWebhookEvent webhookEvent, string rawBody, Guid gatewayId, CancellationToken ct)
     {
         var root = JsonNode.Parse(rawBody)?["data"];
         var externalOrderId = root?["id"]?.GetValue<string>();
@@ -98,7 +109,7 @@ public sealed class PolarWebhookService
             webhookEvent.Error = "Missing invoice_id or order id in order.paid payload.";
             webhookEvent.ProcessedAt = DateTime.UtcNow;
             _logger.LogError("Polar order.paid event {EventId}: {Error}", webhookEvent.ExternalEventId, webhookEvent.Error);
-            return;
+            return WebhookResult.Rejected;
         }
 
         webhookEvent.BillingInvoiceId = invoiceId;
@@ -109,16 +120,20 @@ public sealed class PolarWebhookService
             ? parsedPaidAt.ToUniversalTime()
             : DateTime.UtcNow;
 
+        var payment = OnlinePayment.FromMinorUnits(
+            externalOrderId, paidAt, root?["total_amount"]?.GetValue<long>(), root?["currency"]?.GetValue<string>());
         try
         {
-            await _payments.ApplyOnlinePaymentAsync(invoiceId, gatewayId, externalOrderId, paidAt, ct);
+            await _payments.ApplyOnlinePaymentAsync(invoiceId, gatewayId, payment, ct);
             webhookEvent.ProcessedAt = DateTime.UtcNow;
+            return WebhookResult.Done;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             webhookEvent.Error = ex.Message;
             _logger.LogError(ex, "Polar order.paid event {EventId}: failed to apply payment for invoice {InvoiceId}.",
                 webhookEvent.ExternalEventId, invoiceId);
+            return ex is NotFoundException ? WebhookResult.Rejected : WebhookResult.Failed;
         }
     }
 
@@ -134,6 +149,7 @@ public sealed class PolarWebhookService
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.LogError(exception, "Polar order.paid event {EventId}: could not save customer {CustomerId}.", externalEventId, customerId);
+            _webhookEvents.DiscardChanges();
         }
     }
 

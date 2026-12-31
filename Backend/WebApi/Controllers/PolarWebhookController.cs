@@ -41,7 +41,8 @@ public class PolarWebhookController : BaseController
         var eventType = root?["type"]?.GetValue<string>() ?? string.Empty;
         var externalEventId = webhookId;
 
-        await _webhook.ProcessAsync(externalEventId, eventType, rawBody, cancellationToken);
-        return Ok();
+        var result = await _webhook.ProcessAsync(externalEventId, eventType, rawBody, cancellationToken);
+        // Polar sends an event again, up to 10 times, only when the answer is an error.
+        return result == WebhookResult.Failed ? StatusCode(StatusCodes.Status503ServiceUnavailable) : Ok();
     }
 }

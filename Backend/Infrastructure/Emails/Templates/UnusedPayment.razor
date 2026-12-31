@@ -1,0 +1,8 @@
+@inherits EmailTemplate<UnusedPaymentEmail>
+
+<EmailLayout Title="@($"{Model.OrganizationName} paid {Model.Amount} that needs a refund")"
+             Preheader="@Model.Reason">
+  <p>We received <strong>@Model.Amount</strong> from <strong>@Model.OrganizationName</strong> for invoice @Model.InvoiceNumber, but the invoice could not use it.</p>
+  <p>@Model.Reason</p>
+  <p>The money is recorded as owed to the organization. Please check order <strong>@Model.OrderId</strong> in Polar and refund it, or agree with the organization how to use it.</p>
+</EmailLayout>
