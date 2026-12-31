@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrganizationApplication, SuitesFeatureUsage, SuitesUsage } from '@/services/organizations'
+import type { OrganizationApplication, EverinnFeatureUsage, EverinnUsage } from '@/services/organizations'
 import { Link2, RefreshCw } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -10,27 +10,27 @@ import { Card } from '@/components/ui/card'
 import { formatDateTime } from '@/lib/date'
 import { pageError } from '@/lib/forms'
 import { isUncapped } from '@/lib/seats'
-import { getSuitesUsage, syncSuites } from '@/services/organizations'
+import { getEverinnUsage, syncEverinn } from '@/services/organizations'
 
-/** Every application, in the plan or not, with its link to the application and, for a linked Company Suits, its usage. */
+/** Every application, in the plan or not, with its link to the application and, for a linked Everinn, its usage. */
 const props = defineProps<{ organizationId: string, applications: OrganizationApplication[], canManage: boolean }>()
 const emit = defineEmits<{ link: [], changed: [] }>()
 
-const usage = ref<SuitesUsage | null>(null)
+const usage = ref<EverinnUsage | null>(null)
 const usageError = ref<string | null>(null)
 const syncing = ref(false)
 
-const suites = computed(() => props.applications.find(application => application.canLink && application.externalOrganizationId) ?? null)
+const everinn = computed(() => props.applications.find(application => application.canLink && application.externalOrganizationId) ?? null)
 
-watch(() => suites.value?.externalOrganizationId, async (linkedId) => {
+watch(() => everinn.value?.externalOrganizationId, async (linkedId) => {
   usage.value = null
   usageError.value = null
   if (!linkedId) return
   try {
-    usage.value = await getSuitesUsage(props.organizationId)
+    usage.value = await getEverinnUsage(props.organizationId)
   }
   catch (failure) {
-    usageError.value = pageError(failure, 'Couldn\'t read the usage from Company Suits.')
+    usageError.value = pageError(failure, 'Couldn\'t read the usage from Everinn.')
   }
 }, { immediate: true })
 
@@ -44,33 +44,33 @@ function lastSynced(application: OrganizationApplication) {
   return application.syncedAt ? formatDateTime(application.syncedAt) : 'Never'
 }
 
-function limitText(feature: SuitesFeatureUsage) {
+function limitText(feature: EverinnFeatureUsage) {
   if (!feature.inPlan) return `${feature.used} · not in the plan`
   if (feature.isUnlimited) return `${feature.used} of unlimited`
   return `${feature.used} of ${feature.included}`
 }
 
-function percent(feature: SuitesFeatureUsage) {
+function percent(feature: EverinnFeatureUsage) {
   if (!feature.inPlan || feature.isUnlimited || !feature.included) return 0
   return Math.min(100, Math.round((feature.used / feature.included) * 100))
 }
 
 function note(application: OrganizationApplication) {
   if (!application.canLink) return `${application.name} is not connected to billing yet, so it can’t be linked.`
-  if (application.externalOrganizationId) return 'Sync now sends the plan, status and limits to Company Suits again. Company Suits also reads them every day.'
+  if (application.externalOrganizationId) return 'Sync now sends the plan, status and limits to Everinn again. Everinn also reads them every day.'
   if (!application.inPlan) return 'The plan doesn’t include it, so there is nothing to send. Move to a plan with it first.'
-  return 'Link it to its organization in Company Suits to send the plan’s limits there and see its usage here.'
+  return 'Link it to its organization in Everinn to send the plan’s limits there and see its usage here.'
 }
 
 async function syncNow() {
   if (syncing.value) return
   syncing.value = true
   try {
-    await syncSuites(props.organizationId)
-    toast.success('Company Suits has the plan and limits again.')
+    await syncEverinn(props.organizationId)
+    toast.success('Everinn has the plan and limits again.')
   }
   catch (failure) {
-    const message = pageError(failure, 'Couldn\'t sync with Company Suits. Please try again.')
+    const message = pageError(failure, 'Couldn\'t sync with Everinn. Please try again.')
     if (message) toast.error(message)
   }
   finally {
@@ -93,7 +93,7 @@ async function syncNow() {
 
       <dl class="m-0 flex flex-col gap-2.5 text-[13px]">
         <div class="flex flex-col gap-0.5">
-          <dt class="text-xs text-muted-foreground">Organization in {{ application.canLink ? 'Company Suits' : application.name }}</dt>
+          <dt class="text-xs text-muted-foreground">Organization in {{ application.canLink ? 'Everinn' : application.name }}</dt>
           <dd v-if="application.externalOrganizationId" class="m-0 font-mono text-xs break-all" data-test="external-id">{{ application.externalOrganizationId }}</dd>
           <dd v-else class="m-0 text-muted-foreground">{{ application.canLink ? 'Not linked' : 'Not connected yet' }}</dd>
           <dd v-if="application.linkedAt" class="m-0 text-xs text-muted-foreground">Linked {{ formatDateTime(application.linkedAt) }}</dd>
@@ -104,11 +104,11 @@ async function syncNow() {
         </div>
       </dl>
 
-      <AppAlert v-if="application.externalOrganizationId && syncFailed(application)" variant="danger" title="Company Suits didn’t answer" data-test="sync-failed">
-        The link is saved, but the plan and limits weren’t sent. Sync now tries again, and Company Suits also picks them up in its daily sync.
+      <AppAlert v-if="application.externalOrganizationId && syncFailed(application)" variant="danger" title="Everinn didn’t answer" data-test="sync-failed">
+        The link is saved, but the plan and limits weren’t sent. Sync now tries again, and Everinn also picks them up in its daily sync.
       </AppAlert>
 
-      <template v-if="application === suites">
+      <template v-if="application === everinn">
         <p v-if="usageError" class="m-0 text-[13px] text-muted-foreground" data-test="usage-error">{{ usageError }}</p>
         <ul v-else-if="usage" class="m-0 flex list-none flex-col gap-3 p-0 text-[13px]" data-test="usage">
           <li v-for="feature in usage.features" :key="feature.applicationFeatureId" class="flex flex-col gap-1.5">
@@ -124,12 +124,12 @@ async function syncNow() {
         <Button
           v-if="canManage && application.canLink && !application.externalOrganizationId"
           :disabled="!application.inPlan"
-          data-test="link-suites"
+          data-test="link-everinn"
           @click="emit('link')"
         >
-          <Link2 class="size-4" aria-hidden="true" />Link to Company Suits
+          <Link2 class="size-4" aria-hidden="true" />Link to Everinn
         </Button>
-        <Button v-if="canManage && application.canLink && application.externalOrganizationId" variant="outline" :disabled="syncing" data-test="sync-suites" @click="syncNow">
+        <Button v-if="canManage && application.canLink && application.externalOrganizationId" variant="outline" :disabled="syncing" data-test="sync-everinn" @click="syncNow">
           <RefreshCw class="size-4" aria-hidden="true" />{{ syncing ? 'Syncing…' : 'Sync now' }}
         </Button>
       </div>

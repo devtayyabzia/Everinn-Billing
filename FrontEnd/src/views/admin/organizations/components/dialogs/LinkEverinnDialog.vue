@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SuitesFeatureUsage, SuitesOrganization, SuitesOrganizationList, SuitesUsage } from '@/services/organizations'
+import type { EverinnFeatureUsage, EverinnOrganization, EverinnOrganizationList, EverinnUsage } from '@/services/organizations'
 import { ArrowLeft, ArrowRight, Building2, Check, Link2, Lock, ReceiptText, RefreshCw } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -14,10 +14,10 @@ import { formatDate } from '@/lib/date'
 import { initials } from '@/lib/format/text'
 import { pageError } from '@/lib/forms'
 import { isUncapped } from '@/lib/seats'
-import { getSuitesUsage, linkSuites, listSuitesOrganizations } from '@/services/organizations'
+import { getEverinnUsage, linkEverinn, listEverinnOrganizations } from '@/services/organizations'
 
 /**
- * Links the organization to its organization in Company Suits. Step 1 finds and selects it, linked or not;
+ * Links the organization to its organization in Everinn. Step 1 finds and selects it, linked or not;
  * Continue reads its usage of every feature, and step 2 compares it with this organization before linking.
  */
 const props = defineProps<{
@@ -33,16 +33,16 @@ const emit = defineEmits<{ close: [], linked: [] }>()
 const pageSize = 10
 const search = ref('')
 const pageNumber = ref(1)
-const list = ref<SuitesOrganizationList | null>(null)
+const list = ref<EverinnOrganizationList | null>(null)
 const listLoading = ref(false)
 const listError = ref<string | null>(null)
 
-const selected = ref<SuitesOrganization | null>(null)
+const selected = ref<EverinnOrganization | null>(null)
 const reviewing = ref(false)
 const picked = computed(() => reviewing.value ? selected.value : null)
 const steps = ['Find organization', 'Check & link']
 const currentStep = computed(() => picked.value ? 1 : 0)
-const usage = ref<SuitesUsage | null>(null)
+const usage = ref<EverinnUsage | null>(null)
 const usageLoading = ref(false)
 const usageError = ref<string | null>(null)
 const linking = ref(false)
@@ -74,11 +74,11 @@ async function loadList() {
   listLoading.value = true
   listError.value = null
   try {
-    const result = await listSuitesOrganizations(props.organizationId, { search: search.value.trim() || undefined, pageNumber: pageNumber.value, pageSize })
+    const result = await listEverinnOrganizations(props.organizationId, { search: search.value.trim() || undefined, pageNumber: pageNumber.value, pageSize })
     if (request === listRequest) list.value = result
   }
   catch (failure) {
-    if (request === listRequest) listError.value = pageError(failure, 'Couldn\'t list the organizations in Company Suits.')
+    if (request === listRequest) listError.value = pageError(failure, 'Couldn\'t list the organizations in Everinn.')
   }
   finally {
     if (request === listRequest) listLoading.value = false
@@ -90,17 +90,17 @@ function changePage(page: number) {
   loadList()
 }
 
-async function review(organization: SuitesOrganization) {
+async function review(organization: EverinnOrganization) {
   reviewing.value = true
   usage.value = null
   linkError.value = null
   usageLoading.value = true
   usageError.value = null
   try {
-    usage.value = await getSuitesUsage(props.organizationId, organization.id)
+    usage.value = await getEverinnUsage(props.organizationId, organization.id)
   }
   catch (failure) {
-    usageError.value = pageError(failure, 'Couldn\'t read the usage from Company Suits.')
+    usageError.value = pageError(failure, 'Couldn\'t read the usage from Everinn.')
   }
   finally {
     usageLoading.value = false
@@ -132,20 +132,20 @@ const statusWarning = computed(() => {
 
 const allFit = computed(() => !!usage.value?.features.every(feature => feature.fits))
 
-const noCap = (feature: SuitesFeatureUsage) => isUncapped((feature.max ?? 0) - (feature.included ?? 0))
-function usedText(feature: SuitesFeatureUsage) {
+const noCap = (feature: EverinnFeatureUsage) => isUncapped((feature.max ?? 0) - (feature.included ?? 0))
+function usedText(feature: EverinnFeatureUsage) {
   if (!feature.inPlan) return `${feature.used} used · Not in the plan`
   if (feature.isUnlimited) return `${feature.used} used · Unlimited`
   if (noCap(feature)) return `${feature.used} used · No cap`
   return `${feature.used} / ${feature.max}`
 }
 
-function usedPercent(feature: SuitesFeatureUsage) {
+function usedPercent(feature: EverinnFeatureUsage) {
   if (!feature.max) return 100
   return Math.min(100, Math.round(feature.used / feature.max * 100))
 }
 
-function maxDetail(feature: SuitesFeatureUsage) {
+function maxDetail(feature: EverinnFeatureUsage) {
   if (!feature.inPlan || feature.isUnlimited) return ''
   if (noCap(feature)) return `${feature.included} in the plan, no cap`
   return feature.max === feature.included ? 'No extras sold' : `${feature.included} in the plan, up to ${(feature.max ?? 0) - (feature.included ?? 0)} extra`
@@ -156,9 +156,9 @@ async function link() {
   linking.value = true
   linkError.value = null
   try {
-    const result = await linkSuites(props.organizationId, picked.value.id)
-    if (result.synced) toast.success(`${props.organizationName} is linked to Company Suits.`)
-    else toast.warning('Linked, but Company Suits didn’t answer. Use Sync now to send the plan and limits.')
+    const result = await linkEverinn(props.organizationId, picked.value.id)
+    if (result.synced) toast.success(`${props.organizationName} is linked to Everinn.`)
+    else toast.warning('Linked, but Everinn didn’t answer. Use Sync now to send the plan and limits.')
     emit('linked')
     emit('close')
   }
@@ -173,12 +173,12 @@ async function link() {
 
 <template>
   <Dialog :open="open" @update:open="value => { if (!value && !linking) emit('close') }">
-    <DialogContent class="flex max-h-[94vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]" data-test="link-suites-dialog">
+    <DialogContent class="flex max-h-[94vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]" data-test="link-everinn-dialog">
       <DialogHeader class="gap-1.5 px-6 pt-6 pr-12">
-        <DialogTitle class="text-lg">Link to Company Suits</DialogTitle>
+        <DialogTitle class="text-lg">Link to Everinn</DialogTitle>
         <DialogDescription v-if="!picked">
           Find <span class="rounded-md border bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">{{ organizationName }}</span>
-          among the organizations in Company Suits. Once linked, its plan, status and limits sync automatically.
+          among the organizations in Everinn. Once linked, its plan, status and limits sync automatically.
         </DialogDescription>
         <DialogDescription v-else>
           Review ownership and plan limits before linking {{ organizationName }} to {{ picked.name }}.
@@ -203,7 +203,7 @@ async function link() {
 
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
         <template v-if="!picked">
-          <SearchInput v-model="search" class="sm:w-full" label="Search Company Suits organizations" placeholder="Search by name, slug or owner email…" data-test="suites-search" />
+          <SearchInput v-model="search" class="sm:w-full" label="Search Everinn organizations" placeholder="Search by name, slug or owner email…" data-test="everinn-search" />
 
           <AppAlert v-if="listError" variant="danger" :title="listError">
             <template #action>
@@ -213,15 +213,15 @@ async function link() {
           <div v-else-if="listLoading && !list" class="flex flex-col gap-2" role="status" aria-label="Loading organizations">
             <Skeleton v-for="row in 3" :key="row" class="h-20 w-full rounded-xl" />
           </div>
-          <p v-else-if="list && !list.items.length" class="m-0 rounded-xl border px-4 py-6 text-center text-sm text-muted-foreground" data-test="no-suites-organizations">
-            No organization in Company Suits matches.
+          <p v-else-if="list && !list.items.length" class="m-0 rounded-xl border px-4 py-6 text-center text-sm text-muted-foreground" data-test="no-everinn-organizations">
+            No organization in Everinn matches.
           </p>
           <template v-else-if="list">
             <div class="flex items-center justify-between text-xs text-muted-foreground">
-              <span class="font-medium">Organizations in Company Suits</span>
-              <span class="tabular-nums" data-test="suites-count">{{ resultCount }}</span>
+              <span class="font-medium">Organizations in Everinn</span>
+              <span class="tabular-nums" data-test="everinn-count">{{ resultCount }}</span>
             </div>
-            <div class="flex flex-col gap-2" role="radiogroup" aria-label="Organizations in Company Suits">
+            <div class="flex flex-col gap-2" role="radiogroup" aria-label="Organizations in Everinn">
               <button
                 v-for="organization in list.items"
                 :key="organization.id"
@@ -232,7 +232,7 @@ async function link() {
                   'grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl border p-4 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:grid-cols-[auto_minmax(0,1fr)_auto]',
                   selected?.id === organization.id && 'border-foreground bg-muted/60 ring-1 ring-foreground',
                 ]"
-                :data-test="`suites-organization-${organization.slug}`"
+                :data-test="`everinn-organization-${organization.slug}`"
                 @click="selected = organization"
               >
                 <span class="flex size-9 items-center justify-center rounded-lg border bg-muted text-xs font-semibold" aria-hidden="true">{{ initials(organization.name) }}</span>
@@ -269,7 +269,7 @@ async function link() {
         </template>
 
         <template v-else>
-          <div v-if="usageLoading" class="flex flex-col gap-3" role="status" aria-label="Reading the usage from Company Suits">
+          <div v-if="usageLoading" class="flex flex-col gap-3" role="status" aria-label="Reading the usage from Everinn">
             <Skeleton class="h-32 w-full rounded-xl" />
             <Skeleton class="h-40 w-full rounded-xl" />
           </div>
@@ -296,7 +296,7 @@ async function link() {
               </section>
               <span class="mx-auto flex size-8 rotate-90 items-center justify-center rounded-full border bg-muted sm:rotate-0" aria-hidden="true"><ArrowRight class="size-4" /></span>
               <section class="flex h-full flex-col gap-1 rounded-xl border p-4">
-                <span class="flex items-center justify-between text-xs text-muted-foreground">In Company Suits<Building2 class="size-4" aria-hidden="true" /></span>
+                <span class="flex items-center justify-between text-xs text-muted-foreground">In Everinn<Building2 class="size-4" aria-hidden="true" /></span>
                 <span class="mt-1 font-semibold">{{ picked.name }}</span>
                 <span class="font-mono text-xs text-muted-foreground">{{ picked.slug }}</span>
                 <span class="mt-2 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
@@ -308,10 +308,10 @@ async function link() {
             </div>
 
             <AppAlert v-if="ownersDiffer" variant="attention" title="The owners are different people" data-test="owners-differ">
-              Billing is owned by {{ ownerName }}, while Company Suits is owned by {{ picked.ownerName || 'no one' }}. Check that this is the same company before linking. Neither owner will be changed.
+              Billing is owned by {{ ownerName }}, while Everinn is owned by {{ picked.ownerName || 'no one' }}. Check that this is the same company before linking. Neither owner will be changed.
             </AppAlert>
             <AppAlert v-if="statusWarning" variant="attention" :title="statusWarning" data-test="status-warning">
-              Linking still works, but Company Suits blocks {{ organizationName }} as soon as it gets this status, until it is paid.
+              Linking still works, but Everinn blocks {{ organizationName }} as soon as it gets this status, until it is paid.
             </AppAlert>
 
             <section class="overflow-hidden rounded-xl border" data-test="link-fit">
@@ -337,7 +337,7 @@ async function link() {
             <section v-if="usage.canLink" class="rounded-xl border p-4">
               <h3 class="m-0 mb-2 text-sm font-semibold">What happens when you link</h3>
               <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[13px] text-muted-foreground">
-                <li class="flex gap-2.5"><Link2 class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Saves {{ picked.name }} as {{ organizationName }}’s organization in Company Suits. No other billing organization can link to it.</li>
+                <li class="flex gap-2.5"><Link2 class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Saves {{ picked.name }} as {{ organizationName }}’s organization in Everinn. No other billing organization can link to it.</li>
                 <li class="flex gap-2.5"><RefreshCw class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Syncs the plan, status and limits now, then again every day.</li>
                 <li class="flex gap-2.5"><Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Linking can’t be undone from this page.</li>
               </ul>

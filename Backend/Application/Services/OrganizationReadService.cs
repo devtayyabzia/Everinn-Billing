@@ -518,7 +518,7 @@ public sealed class OrganizationReadService
                 ApplicationId = application.Id,
                 Name = application.Name,
                 InPlan = subscription?.PlanApplications.Any(item => item.ApplicationId == application.Id && item.Features.Any(feature => feature.IsEnabled)) == true,
-                CanLink = application.Id == Applications.SuitesId,
+                CanLink = application.Id == Applications.EverinnId,
                 ExternalOrganizationId = NullIfEmpty(link?.ExternalOrganizationId),
                 LinkedAt = link?.ProvisionedAt,
                 SyncedAt = link?.SyncedAt,

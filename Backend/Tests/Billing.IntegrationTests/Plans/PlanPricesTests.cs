@@ -236,7 +236,7 @@ public class PlanPricesTests
     public async Task EveryModuleInThePlan_NeedsExactlyOnePrice(string rule)
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         using var before = await admin.GetAsync($"/api/admin/plans/{planId}/prices");
         var price = Assert.Single((await DataAsync(before)).GetProperty("prices").EnumerateArray());
         Assert.Equal(5000m, price.GetProperty("amount").GetDecimal());
@@ -253,7 +253,7 @@ public class PlanPricesTests
         {
             amount = 100m,
             modules = rule == "no module prices" ? null : modules,
-            extras = new[] { Extra(ApplicationFeatures.SuitesUsersId, 300m) }
+            extras = new[] { Extra(ApplicationFeatures.EverinnUsersId, 300m) }
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -273,11 +273,11 @@ public class PlanPricesTests
             {
                 new
                 {
-                    applicationId = Applications.SuitesId,
-                    features = SuitesPlanFeatures.WithAlwaysOn(
-                        new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
-                        new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 5, additionalQuantityStep = 1 },
-                        SuitesPlanFeatures.On(ApplicationFeatures.SuitesClientManagementId))
+                    applicationId = Applications.EverinnId,
+                    features = EverinnPlanFeatures.WithAlwaysOn(
+                        new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
+                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 5, additionalQuantityStep = 1 },
+                        EverinnPlanFeatures.On(ApplicationFeatures.EverinnClientManagementId))
                 }
             }
         });

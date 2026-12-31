@@ -17,16 +17,16 @@ public class AdminOrganizationsController : BaseController
     private readonly OrganizationReadService _reads;
     private readonly ChoosePlanService _choosePlan;
     private readonly ExtrasPurchaseService _extras;
-    private readonly SuitesLinkService _suitesLink;
-    private readonly SuitesSetupService _suitesSetup;
+    private readonly EverinnLinkService _everinnLink;
+    private readonly EverinnSetupService _everinnSetup;
 
     public AdminOrganizationsController(
         OrganizationService organizations, OrganizationReadService reads, ChoosePlanService choosePlan, ExtrasPurchaseService extras,
-        SuitesLinkService suitesLink, SuitesSetupService suitesSetup, ControllerInjector controllerInjector)
+        EverinnLinkService everinnLink, EverinnSetupService everinnSetup, ControllerInjector controllerInjector)
         : base(controllerInjector)
     {
-        _suitesLink = suitesLink;
-        _suitesSetup = suitesSetup;
+        _everinnLink = everinnLink;
+        _everinnSetup = everinnSetup;
         _organizations = organizations;
         _reads = reads;
         _choosePlan = choosePlan;
@@ -106,30 +106,30 @@ public class AdminOrganizationsController : BaseController
     public Task<BuyExtrasResultDto> BuyExtras(Guid id, [FromBody] BuyExtrasRequest request, CancellationToken cancellationToken)
         => _extras.Buy(id, request, cancellationToken);
 
-    [HttpGet("organizations/{id:guid}/suites/organizations")]
+    [HttpGet("organizations/{id:guid}/everinn/organizations")]
     [RequiredPermissions(Permissions.OrganizationsCreate)]
-    public Task<SuitesOrganizationListDto> SuitesOrganizations(Guid id, [FromQuery] SuitesOrganizationsRequest request, CancellationToken cancellationToken)
-        => _suitesLink.GetSuitesOrganizations(id, request, cancellationToken);
+    public Task<EverinnOrganizationListDto> EverinnOrganizations(Guid id, [FromQuery] EverinnOrganizationsRequest request, CancellationToken cancellationToken)
+        => _everinnLink.GetEverinnOrganizations(id, request, cancellationToken);
 
-    /// <summary>Without suitesOrganizationId, the usage of the Suits organization this one is linked to.</summary>
-    [HttpGet("organizations/{id:guid}/suites/usage")]
+    /// <summary>Without everinnOrganizationId, the usage of the Everinn organization this one is linked to.</summary>
+    [HttpGet("organizations/{id:guid}/everinn/usage")]
     [RequiredPermissions(Permissions.OrganizationsCreate)]
-    public Task<SuitesUsageDto> SuitesUsage(Guid id, [FromQuery] string? suitesOrganizationId, CancellationToken cancellationToken)
-        => _suitesLink.GetUsage(id, suitesOrganizationId, cancellationToken);
+    public Task<EverinnUsageDto> EverinnUsage(Guid id, [FromQuery] string? everinnOrganizationId, CancellationToken cancellationToken)
+        => _everinnLink.GetUsage(id, everinnOrganizationId, cancellationToken);
 
-    [HttpPost("organizations/{id:guid}/suites/link")]
+    [HttpPost("organizations/{id:guid}/everinn/link")]
     [RequiredPermissions(Permissions.OrganizationsCreate)]
-    public Task<SuitesSyncResultDto> LinkSuites(Guid id, [FromBody] SuitesLinkRequest request, CancellationToken cancellationToken)
-        => _suitesLink.Link(id, request, cancellationToken);
+    public Task<EverinnSyncResultDto> LinkEverinn(Guid id, [FromBody] EverinnLinkRequest request, CancellationToken cancellationToken)
+        => _everinnLink.Link(id, request, cancellationToken);
 
-    [HttpPost("organizations/{id:guid}/suites/sync")]
+    [HttpPost("organizations/{id:guid}/everinn/sync")]
     [RequiredPermissions(Permissions.OrganizationsCreate)]
-    public Task<SuitesSyncResultDto> SyncSuites(Guid id, CancellationToken cancellationToken)
-        => _suitesLink.Sync(id, cancellationToken);
+    public Task<EverinnSyncResultDto> SyncEverinn(Guid id, CancellationToken cancellationToken)
+        => _everinnLink.Sync(id, cancellationToken);
 
-    /// <summary>Queues the Company Suits setup again, when it failed after the organization was created.</summary>
-    [HttpPost("organizations/{id:guid}/suites/setup")]
+    /// <summary>Queues the Everinn setup again, when it failed after the organization was created.</summary>
+    [HttpPost("organizations/{id:guid}/everinn/setup")]
     [RequiredPermissions(Permissions.OrganizationsCreate)]
-    public Task SetUpSuites(Guid id)
-        => _suitesSetup.QueueAgainAsync(id);
+    public Task SetUpEverinn(Guid id)
+        => _everinnSetup.QueueAgainAsync(id);
 }

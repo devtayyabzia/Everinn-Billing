@@ -21,7 +21,7 @@ Plan create
 Checkout
   Calculate the amount at billing time.
   Open an instant checkout for that amount.
-  The user pays on the next page. Suite360 opens a new checkout each period.
+  The user pays on the next page. Everinn opens a new checkout each period.
 
 External product linking (step 14, paused, last)
   Optional. Store ExternalProductId and ExternalPriceId only if a later checkout must reuse a gateway product.

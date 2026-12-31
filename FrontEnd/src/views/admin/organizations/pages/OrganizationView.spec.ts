@@ -31,20 +31,20 @@ const organization: OrganizationDetails = {
     regionName: 'Asia', gatewayName: 'Cash', currency: 'PKR', amount: 9500, startedAt: '2026-12-13T10:00:00Z',
     currentPeriodStart: '2026-12-27', currentPeriodLastDay: '2027-01-26', trialEndsAt: '2026-12-27',
     applications: [{
-      applicationId: 'suites',
-      name: 'Suites',
+      applicationId: 'everinn',
+      name: 'Everinn',
       features: [{ applicationFeatureId: 'users', name: 'Users', kind: 'Quota', unitLabel: 'users', isEnabled: true, isUnlimited: false, quantity: 10, pendingExtra: 5, activeExtra: 0, maxAdditionalQuantity: 20, additionalQuantityStep: 5, pendingInvoiceNumber: 'INV-0001' }],
     }],
   },
   nextInvoice: { id: 'inv-1', number: 'INV-0001', kind: 'First', currency: 'PKR', total: 13500, dueOn: '2026-12-27' },
   invoiceCount: 1,
-  applications: [{ applicationId: 'suites', name: 'Suites', inPlan: true, canLink: true }],
+  applications: [{ applicationId: 'everinn', name: 'Everinn', inPlan: true, canLink: true }],
 }
 
 const details: OrganizationInvoiceDetails = {
   ...invoice, amountDue: 13500, gatewayName: 'Cash', trialEndsAt: '2026-12-27',
   sellerName: 'Teamstack', sellerAddress: '', sellerEmail: 'billing@example.com', payerName: 'Indus Logistics', payerAddress: '', payerEmail: 'sara@indus.pk',
-  statusLabel: 'Open', kindLabel: 'First', regionCode: 'ASIA', applications: ['Suites', 'TimeLinks'], startedAt: '2026-12-13T10:00:00Z',
+  statusLabel: 'Open', kindLabel: 'First', regionCode: 'ASIA', applications: ['Everinn', 'TimeLinks'], startedAt: '2026-12-13T10:00:00Z',
   payWith: 'Cash or bank transfer', howToPay: 'Contact us at billing@example.com to pay by cash or bank transfer.',
   lines: [{ lineType: 'Plan', description: 'Business, monthly', quantity: 1, unitAmount: 9500, lineTotal: 9500, periodText: '27 Dec 2026 – 26 Jan 2027' }],
 }
@@ -151,7 +151,7 @@ describe('OrganizationView', () => {
 
   it('collapses an application on the subscription tab to one line and opens it again', async () => {
     const view = await mountView('subscription')
-    const toggle = view.find('[data-test="application-toggle-Suites"]')
+    const toggle = view.find('[data-test="application-toggle-Everinn"]')
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(view.find('tbody').isVisible()).toBe(true)
 
@@ -298,7 +298,7 @@ describe('OrganizationView', () => {
     const sheet = dialog.querySelector('[data-test="invoice-sheet"]')!.textContent!
     expect(sheet).toContain('Teamstack')
     expect(sheet).toContain('INVOICE')
-    expect(sheet).toContain('Suites, TimeLinks')
+    expect(sheet).toContain('Everinn, TimeLinks')
     expect(sheet).toContain('27 Dec 2026 – 26 Jan 2027')
     expect(sheet).toContain('Cash or bank transfer')
     expect(dialog.querySelector('[data-test="invoice-stamp"]')!.textContent).toBe('Open')
@@ -328,17 +328,17 @@ describe('OrganizationView', () => {
 
     expect(view.text()).toContain('sara@indus.pk')
 
-    await view.find('[data-test="users-suites"]').trigger('click')
+    await view.find('[data-test="users-everinn"]').trigger('click')
 
-    expect(view.text()).toContain('No Suites users yet')
+    expect(view.text()).toContain('No Everinn users yet')
     expect(view.text()).toContain('Empty until T31, T32')
     expect(view.text()).not.toContain('sara@indus.pk')
   })
 
-  it('shows each application as a card, Suites not linked yet', async () => {
+  it('shows each application as a card, Everinn not linked yet', async () => {
     const view = await mountView('applications')
 
-    const card = view.find('[data-test="application-Suites"]').text()
+    const card = view.find('[data-test="application-Everinn"]').text()
     expect(card).toContain('In the plan')
     expect(card).toContain('Not linked')
     expect(card).toContain('Never')

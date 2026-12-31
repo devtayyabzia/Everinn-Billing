@@ -20,24 +20,24 @@ public class ExtrasPurchaseTests
 
     public ExtrasPurchaseTests()
     {
-        var suites = new ProductApplication { Id = Guid.NewGuid(), Name = "Suites" };
-        _users = new ApplicationFeature { Id = Guid.NewGuid(), ApplicationId = suites.Id, Code = "users", Name = "Users", Kind = FeatureKind.Quota, UnitLabel = "users" };
-        _projects = new ApplicationFeature { Id = Guid.NewGuid(), ApplicationId = suites.Id, Code = "projects", Name = "Projects", Kind = FeatureKind.Quota, UnitLabel = "projects", SortOrder = 1 };
-        suites.Features = [_users, _projects];
+        var everinn = new ProductApplication { Id = Guid.NewGuid(), Name = "Everinn" };
+        _users = new ApplicationFeature { Id = Guid.NewGuid(), ApplicationId = everinn.Id, Code = "users", Name = "Users", Kind = FeatureKind.Quota, UnitLabel = "users" };
+        _projects = new ApplicationFeature { Id = Guid.NewGuid(), ApplicationId = everinn.Id, Code = "projects", Name = "Projects", Kind = FeatureKind.Quota, UnitLabel = "projects", SortOrder = 1 };
+        everinn.Features = [_users, _projects];
 
         var plan = new BillingPlan { Id = Guid.NewGuid(), Name = "Business", Interval = BillingInterval.Monthly };
         var version = new BillingPlanVersion { Id = Guid.NewGuid(), Plan = plan, VersionNumber = 3 };
         var usersInPlan = new BillingPlanFeature
         {
-            Id = Guid.NewGuid(), ApplicationId = suites.Id, ApplicationFeatureId = _users.Id, IsEnabled = true,
+            Id = Guid.NewGuid(), ApplicationId = everinn.Id, ApplicationFeatureId = _users.Id, IsEnabled = true,
             Quantity = 10, MaxAdditionalQuantity = 20, AdditionalQuantityStep = 5
         };
         version.Applications =
         [
             new BillingPlanApplication
             {
-                Id = Guid.NewGuid(), ApplicationId = suites.Id, Application = suites,
-                Features = [usersInPlan, new BillingPlanFeature { Id = Guid.NewGuid(), ApplicationId = suites.Id, ApplicationFeatureId = _projects.Id, IsEnabled = true, IsUnlimited = true }]
+                Id = Guid.NewGuid(), ApplicationId = everinn.Id, Application = everinn,
+                Features = [usersInPlan, new BillingPlanFeature { Id = Guid.NewGuid(), ApplicationId = everinn.Id, ApplicationFeatureId = _projects.Id, IsEnabled = true, IsUnlimited = true }]
             }
         ];
         var price = new BillingPlanPrice
@@ -47,14 +47,14 @@ public class ExtrasPurchaseTests
             FeatureExtras = [new BillingPlanPriceFeatureExtra { BillingPlanFeatureId = usersInPlan.Id, ExtraPackAmount = 800 }]
         };
 
-        _subscription = FirstSubscription.Build(Guid.NewGuid(), "PK", plan, version, price, [suites], [], Parties, Now.AddDays(-30)).Subscription;
+        _subscription = FirstSubscription.Build(Guid.NewGuid(), "PK", plan, version, price, [everinn], [], Parties, Now.AddDays(-30)).Subscription;
         // Loaded from the database, the copy has its names; the builder above leaves them out so they aren't inserted again.
         _subscription.BillingPlanVersion = version;
         foreach (var planApplication in _subscription.PlanApplications)
         {
-            planApplication.Application = suites;
+            planApplication.Application = everinn;
             foreach (var feature in planApplication.Features)
-                feature.ApplicationFeature = suites.Features.Single(item => item.Id == feature.ApplicationFeatureId);
+                feature.ApplicationFeature = everinn.Features.Single(item => item.Id == feature.ApplicationFeatureId);
         }
         _subscription.PlanPrice!.Region = price.Region;
         _subscription.Status = SubscriptionStatus.Active;
@@ -69,7 +69,7 @@ public class ExtrasPurchaseTests
 
         var line = Assert.Single(invoice.Lines);
         Assert.Equal(InvoiceLineType.ExtraUnits, line.LineType);
-        Assert.Equal("Suites, extra users, 2 packs of 5, 7 of 31 days", line.Description);
+        Assert.Equal("Everinn, extra users, 2 packs of 5, 7 of 31 days", line.Description);
         // 800 × 7 / 31 = 180.65 a pack, and the rupee has no decimals.
         Assert.Equal((2, 181m, 362m), (line.Quantity, line.UnitAmount, line.LineTotal));
         Assert.Equal(362m, invoice.Total);
@@ -144,7 +144,7 @@ public class ExtrasPurchaseTests
         var invoice = ExtrasPurchase.Build(_subscription, Users(5), Parties, new DateTime(2027, 1, 26, 9, 0, 0, DateTimeKind.Utc)).Invoice;
 
         Assert.Equal(new DateOnly(2027, 1, 26), invoice.DueOn);
-        Assert.Equal("Suites, extra users, 1 pack of 5, 1 of 31 days", Assert.Single(invoice.Lines).Description);
+        Assert.Equal("Everinn, extra users, 1 pack of 5, 1 of 31 days", Assert.Single(invoice.Lines).Description);
     }
 
     [Fact]

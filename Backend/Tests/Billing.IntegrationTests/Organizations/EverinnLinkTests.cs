@@ -15,25 +15,25 @@ namespace Billing.IntegrationTests.Organizations;
 
 // The plan includes 10 users and sells up to 5 more in one pack. It includes 3 projects and sells no more. Boards are not in it.
 [Collection(ApiCollection.Name)]
-public class SuitesLinkTests
+public class EverinnLinkTests
 {
     private readonly BillingApiFactory _factory;
 
-    public SuitesLinkTests(BillingApiFactory factory)
+    public EverinnLinkTests(BillingApiFactory factory)
     {
         _factory = factory;
     }
 
     [Fact]
-    public async Task Searching_ListsSuitesOrganizations_AndShowsWhichAreLinkedElsewhere()
+    public async Task Searching_ListsEverinnOrganizations_AndShowsWhichAreLinkedElsewhere()
     {
         var word = UniqueWord();
-        var other = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
-        var free = AddSuitesOrganization($"{word} Free");
-        AddSuitesOrganization($"{word} Taken", id: other.ToString());
+        var other = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        var free = AddEverinnOrganization($"{word} Free");
+        AddEverinnOrganization($"{word} Taken", id: other.ToString());
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
 
-        var data = await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}/suites/organizations?search={word}"));
+        var data = await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}/everinn/organizations?search={word}"));
 
         var items = data.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(2, data.GetProperty("totalItems").GetInt32());
@@ -41,17 +41,17 @@ public class SuitesLinkTests
         Assert.False(freeItem.TryGetProperty("linkedOrganizationId", out var linkedTo) && linkedTo.ValueKind != JsonValueKind.Null);
         var takenItem = items.Single(item => item.GetProperty("id").GetString() == other.ToString());
         Assert.Equal(other, takenItem.GetProperty("linkedOrganizationId").GetGuid());
-        Assert.Equal("Suites Co", takenItem.GetProperty("linkedOrganizationName").GetString());
+        Assert.Equal("Everinn Co", takenItem.GetProperty("linkedOrganizationName").GetString());
     }
 
     [Fact]
     public async Task Usage_ComparesEveryReportedFeatureWithThePlan()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Usage Ltd");
-        SetUsage(suitesId, users: 12, projects: 3, boards: 7);
+        var everinnId = AddEverinnOrganization("Usage Ltd");
+        SetUsage(everinnId, users: 12, projects: 3, boards: 7);
 
-        var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, suitesId)));
+        var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, everinnId)));
 
         Assert.True(data.GetProperty("canLink").GetBoolean());
         Assert.Empty(data.GetProperty("problems").EnumerateArray());
@@ -67,10 +67,10 @@ public class SuitesLinkTests
     public async Task Usage_OverThePlansMaximum_CannotBeLinked()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Crowded Ltd");
-        SetUsage(suitesId, users: 16);
+        var everinnId = AddEverinnOrganization("Crowded Ltd");
+        SetUsage(everinnId, users: 16);
 
-        var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, suitesId)));
+        var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, everinnId)));
 
         Assert.False(data.GetProperty("canLink").GetBoolean());
         Assert.Equal(["Users: 16 in use, but this plan allows at most 15."], Problems(data));
@@ -78,79 +78,79 @@ public class SuitesLinkTests
     }
 
     [Fact]
-    public async Task Linking_SavesTheLink_AndSyncsSuitesRightAway()
+    public async Task Linking_SavesTheLink_AndSyncsEverinnRightAway()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Linked Ltd");
-        SetUsage(suitesId, users: 12);
+        var everinnId = AddEverinnOrganization("Linked Ltd");
+        SetUsage(everinnId, users: 12);
 
-        var data = await DataAsync(await LinkAsync(admin, organizationId, suitesId));
+        var data = await DataAsync(await LinkAsync(admin, organizationId, everinnId));
 
         Assert.True(data.GetProperty("synced").GetBoolean());
-        Assert.Contains(suitesId, _factory.Suites.Synced);
+        Assert.Contains(everinnId, _factory.Everinn.Synced);
         var link = await ReadLinkAsync(organizationId);
-        Assert.Equal(suitesId, link!.ExternalOrganizationId);
+        Assert.Equal(everinnId, link!.ExternalOrganizationId);
         Assert.NotNull(link.LinkedBy);
         Assert.NotNull(link.SyncedAt);
         Assert.Null(link.SyncFailedAt);
-        var suites = (await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}")))
-            .GetProperty("applications").EnumerateArray().Single(item => item.GetProperty("applicationId").GetGuid() == Applications.SuitesId);
-        Assert.Equal(suitesId, suites.GetProperty("externalOrganizationId").GetString());
+        var everinn = (await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}")))
+            .GetProperty("applications").EnumerateArray().Single(item => item.GetProperty("applicationId").GetGuid() == Applications.EverinnId);
+        Assert.Equal(everinnId, everinn.GetProperty("externalOrganizationId").GetString());
     }
 
     [Fact]
     public async Task Linking_OverThePlansMaximum_IsRefused_AndNothingIsSaved()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Too Big Ltd");
-        SetUsage(suitesId, users: 16);
+        var everinnId = AddEverinnOrganization("Too Big Ltd");
+        SetUsage(everinnId, users: 16);
 
-        using var response = await LinkAsync(admin, organizationId, suitesId);
+        using var response = await LinkAsync(admin, organizationId, everinnId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Users: 16 in use, but this plan allows at most 15.", await response.Content.ReadAsStringAsync());
         Assert.Null(await ReadLinkAsync(organizationId));
-        Assert.DoesNotContain(suitesId, _factory.Suites.Synced);
+        Assert.DoesNotContain(everinnId, _factory.Everinn.Synced);
     }
 
     [Fact]
-    public async Task Linking_ASuitesOrganizationLinkedElsewhere_IsRefused()
+    public async Task Linking_AEverinnOrganizationLinkedElsewhere_IsRefused()
     {
-        var other = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var other = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
         SetUsage(other.ToString(), users: 2);
 
         using var response = await LinkAsync(admin, organizationId, other.ToString());
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("already linked to Suites Co", await response.Content.ReadAsStringAsync());
+        Assert.Contains("already linked to Everinn Co", await response.Content.ReadAsStringAsync());
         Assert.Null(await ReadLinkAsync(organizationId));
     }
 
     [Fact]
     public async Task Linking_AnOrganizationAlreadyLinked_IsRefused()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var suitesId = AddSuitesOrganization("Second Ltd");
-        SetUsage(suitesId, users: 2);
+        var everinnId = AddEverinnOrganization("Second Ltd");
+        SetUsage(everinnId, users: 2);
 
-        using var response = await LinkAsync(admin, organizationId, suitesId);
+        using var response = await LinkAsync(admin, organizationId, everinnId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(organizationId.ToString(), (await ReadLinkAsync(organizationId))!.ExternalOrganizationId);
     }
 
     [Fact]
-    public async Task Linking_WhenSuitesDoesNotAnswerAboutUsage_IsRefused()
+    public async Task Linking_WhenEverinnDoesNotAnswerAboutUsage_IsRefused()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Silent Ltd");
+        var everinnId = AddEverinnOrganization("Silent Ltd");
 
-        using var response = await LinkAsync(admin, organizationId, suitesId);
+        using var response = await LinkAsync(admin, organizationId, everinnId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Company Suits did not answer", await response.Content.ReadAsStringAsync());
+        Assert.Contains("Everinn did not answer", await response.Content.ReadAsStringAsync());
         Assert.Null(await ReadLinkAsync(organizationId));
     }
 
@@ -158,15 +158,15 @@ public class SuitesLinkTests
     public async Task Linking_WhenTheSyncFails_KeepsTheLink_AndSaysSo()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Unsynced Ltd");
-        SetUsage(suitesId, users: 2);
-        _factory.Suites.SyncFails.Add(suitesId);
+        var everinnId = AddEverinnOrganization("Unsynced Ltd");
+        SetUsage(everinnId, users: 2);
+        _factory.Everinn.SyncFails.Add(everinnId);
 
-        var data = await DataAsync(await LinkAsync(admin, organizationId, suitesId));
+        var data = await DataAsync(await LinkAsync(admin, organizationId, everinnId));
 
         Assert.False(data.GetProperty("synced").GetBoolean());
         var link = await ReadLinkAsync(organizationId);
-        Assert.Equal(suitesId, link!.ExternalOrganizationId);
+        Assert.Equal(everinnId, link!.ExternalOrganizationId);
         Assert.Null(link.SyncedAt);
         Assert.NotNull(link.SyncFailedAt);
     }
@@ -175,33 +175,33 @@ public class SuitesLinkTests
     public async Task SyncNow_SendsTheSubscriptionAgain()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Resync Ltd");
-        SetUsage(suitesId, users: 2);
-        _factory.Suites.SyncFails.Add(suitesId);
-        (await LinkAsync(admin, organizationId, suitesId)).EnsureSuccessStatusCode();
-        _factory.Suites.SyncFails.Remove(suitesId);
+        var everinnId = AddEverinnOrganization("Resync Ltd");
+        SetUsage(everinnId, users: 2);
+        _factory.Everinn.SyncFails.Add(everinnId);
+        (await LinkAsync(admin, organizationId, everinnId)).EnsureSuccessStatusCode();
+        _factory.Everinn.SyncFails.Remove(everinnId);
 
-        var data = await DataAsync(await admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/suites/sync", new { }));
+        var data = await DataAsync(await admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/everinn/sync", new { }));
 
         Assert.True(data.GetProperty("synced").GetBoolean());
         var link = await ReadLinkAsync(organizationId);
         Assert.NotNull(link!.SyncedAt);
-        Assert.Contains(suitesId, _factory.Suites.Synced);
+        Assert.Contains(everinnId, _factory.Everinn.Synced);
     }
 
     [Fact]
-    public async Task SyncNow_WhenSuitesDoesNotAnswer_IsAnError_AndTheFailureIsKept()
+    public async Task SyncNow_WhenEverinnDoesNotAnswer_IsAnError_AndTheFailureIsKept()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
-        var suitesId = AddSuitesOrganization("Still Silent Ltd");
-        SetUsage(suitesId, users: 2);
-        (await LinkAsync(admin, organizationId, suitesId)).EnsureSuccessStatusCode();
-        _factory.Suites.SyncFails.Add(suitesId);
+        var everinnId = AddEverinnOrganization("Still Silent Ltd");
+        SetUsage(everinnId, users: 2);
+        (await LinkAsync(admin, organizationId, everinnId)).EnsureSuccessStatusCode();
+        _factory.Everinn.SyncFails.Add(everinnId);
 
-        using var response = await admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/suites/sync", new { });
+        using var response = await admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/everinn/sync", new { });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Company Suits did not answer", await response.Content.ReadAsStringAsync());
+        Assert.Contains("Everinn did not answer", await response.Content.ReadAsStringAsync());
         var link = await ReadLinkAsync(organizationId);
         Assert.NotNull(link!.SyncFailedAt);
         Assert.True(link.SyncFailedAt > link.SyncedAt);
@@ -215,8 +215,8 @@ public class SuitesLinkTests
         var applications = (await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}")))
             .GetProperty("applications").EnumerateArray().ToDictionary(item => item.GetProperty("applicationId").GetGuid());
 
-        Assert.True(applications[Applications.SuitesId].GetProperty("inPlan").GetBoolean());
-        Assert.True(applications[Applications.SuitesId].GetProperty("canLink").GetBoolean());
+        Assert.True(applications[Applications.EverinnId].GetProperty("inPlan").GetBoolean());
+        Assert.True(applications[Applications.EverinnId].GetProperty("canLink").GetBoolean());
         Assert.False(applications[Applications.TimeLinksId].GetProperty("inPlan").GetBoolean());
         Assert.False(applications[Applications.TimeLinksId].GetProperty("canLink").GetBoolean());
     }
@@ -225,27 +225,27 @@ public class SuitesLinkTests
 
     private static string UniqueWord() => "w" + Guid.NewGuid().ToString("N")[..10];
 
-    private static string UsagePath(Guid organizationId, string suitesId)
-        => $"/api/admin/organizations/{organizationId}/suites/usage?suitesOrganizationId={suitesId}";
+    private static string UsagePath(Guid organizationId, string everinnId)
+        => $"/api/admin/organizations/{organizationId}/everinn/usage?everinnOrganizationId={everinnId}";
 
     private async Task<(HttpClient Admin, Guid OrganizationId)> UnlinkedOrganizationAsync()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory, linked: false);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory, linked: false);
         return (await _factory.CreateSystemAdminClientAsync(), organizationId);
     }
 
-    private string AddSuitesOrganization(string name, string? id = null)
+    private string AddEverinnOrganization(string name, string? id = null)
     {
         id ??= Guid.NewGuid().ToString();
-        _factory.Suites.Organizations.Add(new SuitesOrganization(id, name, name.ToLowerInvariant().Replace(' ', '-'), true, DateTime.UtcNow, "Ayesha Khan", "ayesha@example.com"));
+        _factory.Everinn.Organizations.Add(new EverinnOrganization(id, name, name.ToLowerInvariant().Replace(' ', '-'), true, DateTime.UtcNow, "Ayesha Khan", "ayesha@example.com"));
         return id;
     }
 
-    private void SetUsage(string suitesId, int users, int projects = 3, int boards = 0)
-        => _factory.Suites.Usage[suitesId] = new Dictionary<string, int> { ["users"] = users, ["projects"] = projects, ["boards"] = boards };
+    private void SetUsage(string everinnId, int users, int projects = 3, int boards = 0)
+        => _factory.Everinn.Usage[everinnId] = new Dictionary<string, int> { ["users"] = users, ["projects"] = projects, ["boards"] = boards };
 
-    private static Task<HttpResponseMessage> LinkAsync(HttpClient admin, Guid organizationId, string suitesId)
-        => admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/suites/link", new { suitesOrganizationId = suitesId });
+    private static Task<HttpResponseMessage> LinkAsync(HttpClient admin, Guid organizationId, string everinnId)
+        => admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/everinn/link", new { everinnOrganizationId = everinnId });
 
     private static (int Used, int Included, int Max, bool InPlan, bool Fits) Feature(JsonElement feature) => (
         feature.GetProperty("used").GetInt32(), feature.GetProperty("included").GetInt32(), feature.GetProperty("max").GetInt32(),
@@ -258,7 +258,7 @@ public class SuitesLinkTests
     {
         using var scope = _factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OrganizationApplications.AsNoTracking()
-            .SingleOrDefaultAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.SuitesId);
+            .SingleOrDefaultAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.EverinnId);
     }
 
     #endregion

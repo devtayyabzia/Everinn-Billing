@@ -13,11 +13,11 @@ namespace Billing.IntegrationTests.Subscriptions;
 
 // The plan includes 10 users and sells up to 5 more in one pack. It includes 3 projects and sells no more.
 [Collection(ApiCollection.Name)]
-public class SuitesUsageRenewalTests
+public class EverinnUsageRenewalTests
 {
     private readonly BillingApiFactory _factory;
 
-    public SuitesUsageRenewalTests(BillingApiFactory factory)
+    public EverinnUsageRenewalTests(BillingApiFactory factory)
     {
         _factory = factory;
     }
@@ -69,7 +69,7 @@ public class SuitesUsageRenewalTests
     }
 
     [Fact]
-    public async Task WhenSuitesDoesNotAnswer_NothingChanges_AndTheNextRunRenews()
+    public async Task WhenEverinnDoesNotAnswer_NothingChanges_AndTheNextRunRenews()
     {
         var organizationId = await DueOrganizationAsync(_factory);
 
@@ -86,7 +86,7 @@ public class SuitesUsageRenewalTests
     }
 
     [Fact]
-    public async Task AnOrganizationNotLinkedToSuites_RenewsWithoutAskingForUsage()
+    public async Task AnOrganizationNotLinkedToEverinn_RenewsWithoutAskingForUsage()
     {
         var organizationId = await DueOrganizationAsync(_factory, linked: false);
 
@@ -96,16 +96,16 @@ public class SuitesUsageRenewalTests
     }
 
     private void SetUsage(Guid organizationId, int users, int projects)
-        => _factory.Suites.Usage[SuitesId(organizationId)] = new Dictionary<string, int> { ["users"] = users, ["projects"] = projects, ["boards"] = 0 };
+        => _factory.Everinn.Usage[EverinnId(organizationId)] = new Dictionary<string, int> { ["users"] = users, ["projects"] = projects, ["boards"] = 0 };
 
-    private static string SuitesId(Guid organizationId) => organizationId.ToString();
+    private static string EverinnId(Guid organizationId) => organizationId.ToString();
 
-    // Paid, linked to Suites (with the same id there), and its cycle ends today.
+    // Paid, linked to Everinn (with the same id there), and its cycle ends today.
     internal static async Task<Guid> DueOrganizationAsync(BillingApiFactory factory, bool linked = true)
     {
         var admin = await factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesPlanAsync(factory, admin);
-        using var response = await admin.PostAsJsonAsync("/api/admin/organizations", Request(planId, "Suites Co", NewEmail(), []));
+        var planId = await EverinnPlanAsync(factory, admin);
+        using var response = await admin.PostAsJsonAsync("/api/admin/organizations", Request(planId, "Everinn Co", NewEmail(), []));
         var organizationId = (await DataAsync(response)).GetProperty("id").GetGuid();
 
         using var scope = factory.Services.CreateScope();
@@ -120,8 +120,8 @@ public class SuitesUsageRenewalTests
             {
                 Id = Guid.NewGuid(),
                 OrganizationId = organizationId,
-                ApplicationId = Applications.SuitesId,
-                ExternalOrganizationId = SuitesId(organizationId),
+                ApplicationId = Applications.EverinnId,
+                ExternalOrganizationId = EverinnId(organizationId),
                 ProvisionedAt = DateTime.UtcNow
             });
             await context.SaveChangesAsync();
@@ -131,10 +131,10 @@ public class SuitesUsageRenewalTests
         return organizationId;
     }
 
-    internal static async Task<Guid> SuitesPlanAsync(BillingApiFactory factory, HttpClient admin)
+    internal static async Task<Guid> EverinnPlanAsync(BillingApiFactory factory, HttpClient admin)
     {
         var template = await PlanPublishTests.CreateCompletePlanAsync(factory, admin);
-        using var created = await admin.PostAsJsonAsync("/api/admin/plans", new { name = $"Suites {Guid.NewGuid():N}"[..20], interval = "Monthly" });
+        using var created = await admin.PostAsJsonAsync("/api/admin/plans", new { name = $"Everinn {Guid.NewGuid():N}"[..20], interval = "Monthly" });
         var planId = (await DataAsync(created)).GetProperty("id").GetGuid();
         (await admin.PutAsJsonAsync($"/api/admin/plans/{planId}/applications", new
         {
@@ -142,11 +142,11 @@ public class SuitesUsageRenewalTests
             {
                 new
                 {
-                    applicationId = Applications.SuitesId,
-                    features = SuitesPlanFeatures.WithAlwaysOn(
-                        new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 5, additionalQuantityStep = 5 },
-                        new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
-                        SuitesPlanFeatures.On(ApplicationFeatures.SuitesClientManagementId))
+                    applicationId = Applications.EverinnId,
+                    features = EverinnPlanFeatures.WithAlwaysOn(
+                        new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 5, additionalQuantityStep = 5 },
+                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
+                        EverinnPlanFeatures.On(ApplicationFeatures.EverinnClientManagementId))
                 }
             }
         })).EnsureSuccessStatusCode();
@@ -159,11 +159,11 @@ public class SuitesUsageRenewalTests
                     regionId = template.DefaultRegionId, gatewayId = template.CashId,
                     modules = new[]
                     {
-                        new { moduleId = ApplicationModules.SuitesCoreId, amount = 0m },
-                        new { moduleId = ApplicationModules.SuitesEmployeeManagementId, amount = 3000m },
-                        new { moduleId = ApplicationModules.SuitesWorkManagementId, amount = 2000m }
+                        new { moduleId = ApplicationModules.EverinnCoreId, amount = 0m },
+                        new { moduleId = ApplicationModules.EverinnEmployeeManagementId, amount = 3000m },
+                        new { moduleId = ApplicationModules.EverinnWorkManagementId, amount = 2000m }
                     },
-                    extras = new[] { new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, amount = 300m } }
+                    extras = new[] { new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, amount = 300m } }
                 }
             }
         })).EnsureSuccessStatusCode();

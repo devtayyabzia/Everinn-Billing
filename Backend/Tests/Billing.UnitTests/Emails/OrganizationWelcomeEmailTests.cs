@@ -21,8 +21,8 @@ public class OrganizationWelcomeEmailTests
         "Business",
         "Monthly",
         "Pakistan",
-        [new WelcomeEmailApplication("Suites", "10 users (+5 on order), 20 projects, unlimited boards"), new WelcomeEmailApplication("TimeLinks", "10 users")],
-        "The 5 extra Suites users are on your first invoice. They can be used once it's paid.",
+        [new WelcomeEmailApplication("Everinn", "10 users (+5 on order), 20 projects, unlimited boards"), new WelcomeEmailApplication("TimeLinks", "10 users")],
+        "The 5 extra Everinn users are on your first invoice. They can be used once it's paid.",
         trialEndsOn,
         "INV-2026-000438",
         paid ? "PKR 0" : "PKR 13,500",
@@ -104,11 +104,11 @@ public class OrganizationWelcomeEmailTests
             [
                 new BillingInvoiceLine { Description = "Business plan, 1 month", Quantity = 1, UnitAmount = 9_500, LineTotal = 9_500, SortOrder = 0,
                     PeriodStart = new DateOnly(2026, 12, 27), PeriodEnd = new DateOnly(2027, 1, 27) },
-                new BillingInvoiceLine { Description = "Suites, extra users", Quantity = 5, UnitAmount = 800, LineTotal = 4_000, SortOrder = 1 }
+                new BillingInvoiceLine { Description = "Everinn, extra users", Quantity = 5, UnitAmount = 800, LineTotal = 4_000, SortOrder = 1 }
             ]
         };
 
-        var pdf = InvoicePdfRenderer.Render(invoice, ["Suites", "TimeLinks"], new DateTime(2026, 12, 27, 0, 0, 0, DateTimeKind.Utc),
+        var pdf = InvoicePdfRenderer.Render(invoice, ["Everinn", "TimeLinks"], new DateTime(2026, 12, 27, 0, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 12, 13, 9, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));

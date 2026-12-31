@@ -10,7 +10,7 @@ Do this last. Payments do not wait on it.
 
 Optional later link from a local price to a product that already exists in Stripe or Polar.
 
-Until this step, checkout does not create or require those products. Step 10 opens an instant checkout for the amount calculated at that moment. The user pays that amount on the gateway page. Suite360 owns renewals and opens a new checkout each period.
+Until this step, checkout does not create or require those products. Step 10 opens an instant checkout for the amount calculated at that moment. The user pays that amount on the gateway page. Everinn owns renewals and opens a new checkout each period.
 
 ## What stays paused
 
@@ -27,4 +27,4 @@ Only if a gateway must bill from its own stored product instead of an amount pas
 2. Store the ids on `BillingPlanPriceGateway`.
 3. Later checkouts for that price can reuse those ids.
 
-A failed link must not delete the local plan. The catalog in Suite360 remains the source of truth.
+A failed link must not delete the local plan. The catalog in Everinn remains the source of truth.

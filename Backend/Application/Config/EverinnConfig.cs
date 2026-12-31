@@ -1,10 +1,10 @@
 namespace Billing.Application.Config;
 
-/// <summary>How to reach Company Suits. Bound from the "Products:Suites" section.</summary>
-public sealed class SuitesConfig
+/// <summary>How to reach Everinn. Bound from the "Products:Suites" section.</summary>
+public sealed class EverinnConfig
 {
     public string BaseUrl { get; set; } = string.Empty;
-    /// <summary>The same value as "Billing:SigningSecret" in Company Suits.</summary>
+    /// <summary>The same value as "Billing:SigningSecret" in Everinn.</summary>
     public string SigningSecret { get; set; } = string.Empty;
 
     public bool IsValid => !string.IsNullOrWhiteSpace(SigningSecret)

@@ -1,6 +1,6 @@
 # Attachment storage
 
-How Suite360 stores uploaded files today, which entities use that storage, and what a tenant-based folder layout would break.
+How Everinn stores uploaded files today, which entities use that storage, and what a tenant-based folder layout would break.
 
 This is analysis only. No application code was changed for this document. The project `README.md` is unchanged.
 

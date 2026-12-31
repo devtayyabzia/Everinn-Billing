@@ -40,7 +40,7 @@ On Paid → complete `TenantSubscriptionChange`, set new subscription `IsCurrent
 
 ## Provider / gateway
 
-Checkout is instant, and it uses only the gateways linked on that plan price. Calculate the amount in Suite360 (plan price, seats, extras, proration). Stripe or Polar, when the price includes them, opens a checkout for that amount and the user fills payment details on the gateway page. Cash, when the price includes it, does not redirect. A price with Cash linked does not also need Stripe or Polar. Do not create a product in Stripe or Polar when the plan is saved. Renewals calculate again and open a new checkout for a card gateway. External product linking is paused in [14-external-product-linking.md](./14-external-product-linking.md). The plan-must-support-the-gateway rule is recorded in [15-organization-creation.md](./15-organization-creation.md).
+Checkout is instant, and it uses only the gateways linked on that plan price. Calculate the amount in Everinn (plan price, seats, extras, proration). Stripe or Polar, when the price includes them, opens a checkout for that amount and the user fills payment details on the gateway page. Cash, when the price includes it, does not redirect. A price with Cash linked does not also need Stripe or Polar. Do not create a product in Stripe or Polar when the plan is saved. Renewals calculate again and open a new checkout for a card gateway. External product linking is paused in [14-external-product-linking.md](./14-external-product-linking.md). The plan-must-support-the-gateway rule is recorded in [15-organization-creation.md](./15-organization-creation.md).
 
 Keep the checkout and payment ids on `TenantSubscription` and `BillingInvoice` / `BillingPayment`.
 

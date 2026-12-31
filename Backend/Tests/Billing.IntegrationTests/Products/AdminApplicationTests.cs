@@ -76,10 +76,10 @@ public class AdminApplicationTests
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
 
-        using var suites = await admin.GetAsync($"/api/admin/applications/{Applications.SuitesId}");
+        using var everinn = await admin.GetAsync($"/api/admin/applications/{Applications.EverinnId}");
         using var missing = await admin.GetAsync($"/api/admin/applications/{Guid.NewGuid()}");
 
-        var users = (await DataAsync(suites)).GetProperty("features").EnumerateArray()
+        var users = (await DataAsync(everinn)).GetProperty("features").EnumerateArray()
             .Single(feature => feature.GetProperty("code").GetString() == ApplicationFeatures.UsersCode);
         Assert.True(users.GetProperty("isMandatory").GetBoolean());
         Assert.Equal("Quota", users.GetProperty("kind").GetString());

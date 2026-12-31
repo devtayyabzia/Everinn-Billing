@@ -24,7 +24,7 @@ public class FeatureParentTests
     {
         var features = ApplicationFeatures.FeatureSet().ToDictionary(feature => feature.Id);
 
-        Assert.Equal(ApplicationFeatures.SuitesProjectsId, features[ApplicationFeatures.SuitesBoardsId].ParentFeatureId);
-        Assert.Equal(ApplicationFeatures.SuitesProjectsId, features[ApplicationFeatures.SuitesClientManagementId].ParentFeatureId);
+        Assert.Equal(ApplicationFeatures.EverinnProjectsId, features[ApplicationFeatures.EverinnBoardsId].ParentFeatureId);
+        Assert.Equal(ApplicationFeatures.EverinnProjectsId, features[ApplicationFeatures.EverinnClientManagementId].ParentFeatureId);
     }
 }

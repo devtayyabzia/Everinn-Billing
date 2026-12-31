@@ -48,13 +48,13 @@ public class PlanApplicationsTests
             applications = new object[]
             {
                 TimeLinks(Users(ApplicationFeatures.TimeLinksUsersId, quantity: 10, maxExtra: 10, step: 5), Blur()),
-                new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(Users(ApplicationFeatures.SuitesUsersId, quantity: 1)) }
+                new { applicationId = Applications.EverinnId, features = EverinnPlanFeatures.WithAlwaysOn(Users(ApplicationFeatures.EverinnUsersId, quantity: 1)) }
             }
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var applications = (await DataAsync(response)).GetProperty("applications").EnumerateArray().ToList();
-        Assert.Equal([Applications.TimeLinksId, Applications.SuitesId], applications.Select(application => application.GetProperty("applicationId").GetGuid()));
+        Assert.Equal([Applications.TimeLinksId, Applications.EverinnId], applications.Select(application => application.GetProperty("applicationId").GetGuid()));
         var users = applications[0].GetProperty("features").EnumerateArray()
             .Single(feature => feature.GetProperty("applicationFeatureId").GetGuid() == ApplicationFeatures.TimeLinksUsersId);
         Assert.Equal(10, users.GetProperty("quantity").GetInt32());
@@ -98,12 +98,12 @@ public class PlanApplicationsTests
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
         var id = await CreatePlanAsync(admin);
-        var users = Users(ApplicationFeatures.SuitesUsersId, 10);
-        var client = new { applicationFeatureId = ApplicationFeatures.SuitesClientManagementId, isEnabled = true };
-        var projects = new { applicationFeatureId = ApplicationFeatures.SuitesProjectsId, isEnabled = true, quantity = 20 };
+        var users = Users(ApplicationFeatures.EverinnUsersId, 10);
+        var client = new { applicationFeatureId = ApplicationFeatures.EverinnClientManagementId, isEnabled = true };
+        var projects = new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 20 };
 
-        using var alone = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, client) });
-        using var together = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, projects, client) });
+        using var alone = await SaveAsync(admin, id, new { applicationId = Applications.EverinnId, features = EverinnPlanFeatures.WithAlwaysOn(users, client) });
+        using var together = await SaveAsync(admin, id, new { applicationId = Applications.EverinnId, features = EverinnPlanFeatures.WithAlwaysOn(users, projects, client) });
 
         Assert.Equal(HttpStatusCode.BadRequest, alone.StatusCode);
         Assert.Contains("needs Projects", (await FirstErrorAsync(alone)).GetProperty("message").GetString());
@@ -117,17 +117,17 @@ public class PlanApplicationsTests
 
         using var response = await admin.GetAsync("/api/admin/plans/catalog");
 
-        var suites = (await DataAsync(response)).EnumerateArray()
-            .Single(application => application.GetProperty("id").GetGuid() == Applications.SuitesId);
-        var modules = suites.GetProperty("modules").EnumerateArray().ToList();
+        var everinn = (await DataAsync(response)).EnumerateArray()
+            .Single(application => application.GetProperty("id").GetGuid() == Applications.EverinnId);
+        var modules = everinn.GetProperty("modules").EnumerateArray().ToList();
         Assert.Equal(
             ["core", "employee_management", "attendance", "recruitment", "work_management", "resource_management", "assets", "payroll"],
             modules.Select(module => module.GetProperty("code").GetString()));
         Assert.Equal([true, true, false, false, false, false, false, false], modules.Select(module => module.GetProperty("isMandatory").GetBoolean()));
         Assert.All(modules.Skip(2), module => Assert.Equal(
-            ApplicationModules.SuitesEmployeeManagementId, Assert.Single(module.GetProperty("requiredModuleIds").EnumerateArray()).GetGuid()));
-        var boards = suites.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("id").GetGuid() == ApplicationFeatures.SuitesBoardsId);
-        Assert.Equal(ApplicationModules.SuitesWorkManagementId, boards.GetProperty("moduleId").GetGuid());
+            ApplicationModules.EverinnEmployeeManagementId, Assert.Single(module.GetProperty("requiredModuleIds").EnumerateArray()).GetGuid()));
+        var boards = everinn.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("id").GetGuid() == ApplicationFeatures.EverinnBoardsId);
+        Assert.Equal(ApplicationModules.EverinnWorkManagementId, boards.GetProperty("moduleId").GetGuid());
     }
 
     [Fact]
@@ -135,12 +135,12 @@ public class PlanApplicationsTests
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
         var id = await CreatePlanAsync(admin);
-        var users = Users(ApplicationFeatures.SuitesUsersId, 10);
-        var projects = Users(ApplicationFeatures.SuitesProjectsId, 5);
+        var users = Users(ApplicationFeatures.EverinnUsersId, 10);
+        var projects = Users(ApplicationFeatures.EverinnProjectsId, 5);
 
-        using var onlyUsers = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = new[] { users } });
-        using var halfAModule = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users, projects) });
-        using var smallest = await SaveAsync(admin, id, new { applicationId = Applications.SuitesId, features = SuitesPlanFeatures.WithAlwaysOn(users) });
+        using var onlyUsers = await SaveAsync(admin, id, new { applicationId = Applications.EverinnId, features = new[] { users } });
+        using var halfAModule = await SaveAsync(admin, id, new { applicationId = Applications.EverinnId, features = EverinnPlanFeatures.WithAlwaysOn(users, projects) });
+        using var smallest = await SaveAsync(admin, id, new { applicationId = Applications.EverinnId, features = EverinnPlanFeatures.WithAlwaysOn(users) });
 
         Assert.Equal(HttpStatusCode.BadRequest, onlyUsers.StatusCode);
         Assert.Contains("required in every plan", (await FirstErrorAsync(onlyUsers)).GetProperty("message").GetString());
@@ -190,7 +190,7 @@ public class PlanApplicationsTests
         var id = await CreatePlanAsync(admin);
 
         using var response = await SaveAsync(admin, id, TimeLinks(
-            Users(ApplicationFeatures.TimeLinksUsersId, quantity: 5), Users(ApplicationFeatures.SuitesUsersId, quantity: 5)));
+            Users(ApplicationFeatures.TimeLinksUsersId, quantity: 5), Users(ApplicationFeatures.EverinnUsersId, quantity: 5)));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

@@ -49,7 +49,7 @@ describe('planForm', () => {
       id, moduleId: 'work', code: id, name: id, description: '', kind: 'Boolean' as const, unitLabel: '', isMandatory: false, isUsers: false,
       parentFeatureId: id === 'projects' ? null : 'projects',
     }))
-    const app = emptyForm([{ id: 'suites', code: 'suites', name: 'Suites', modules: [{ id: 'work', code: 'work', name: 'Work', description: '', isMandatory: false, requiredModuleIds: [] }], features: catalog }]).apps[0]!
+    const app = emptyForm([{ id: 'everinn', code: 'everinn', name: 'Everinn', modules: [{ id: 'work', code: 'work', name: 'Work', description: '', isMandatory: false, requiredModuleIds: [] }], features: catalog }]).apps[0]!
     const [projects, boards, client] = app.features
     for (const feature of app.features) setIncluded(app, feature, true)
 
@@ -127,13 +127,13 @@ describe('planForm', () => {
       id, moduleId, code: id, name: id, description: '', kind: isUsers ? 'Quota' as const : 'Boolean' as const, unitLabel: isUsers ? 'users' : '', isMandatory, isUsers,
     })
     const module = (id: string, isMandatory: boolean, requiredModuleIds: string[] = []) => ({ id, code: id, name: id, description: '', isMandatory, requiredModuleIds })
-    const suites: CatalogApplication[] = [{
-      id: 'suites', code: 'suites', name: 'Suites',
+    const everinn: CatalogApplication[] = [{
+      id: 'everinn', code: 'everinn', name: 'Everinn',
       modules: [module('core', true), module('attendance', false), module('payroll', false, ['attendance'])],
       features: [feature('users', 'core', true, true), feature('attendance', 'attendance', true), feature('rota', 'attendance', false), feature('loans', 'payroll', true)],
     }]
     const start = () => {
-      const form = emptyForm(suites)
+      const form = emptyForm(everinn)
       form.apps[0]!.included = true
       return { form, app: form.apps[0]! }
     }

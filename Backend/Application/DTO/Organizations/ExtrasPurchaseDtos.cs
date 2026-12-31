@@ -13,7 +13,7 @@ public sealed class ExtrasOptionsDto
     public DateOnly? PeriodLastDay { get; set; }
     public int DaysLeft { get; set; }
     public int PeriodDays { get; set; }
-    /// <summary>False when Company Suits was asked for its usage and did not answer.</summary>
+    /// <summary>False when Everinn was asked for its usage and did not answer.</summary>
     public bool UsageAvailable { get; set; } = true;
     public List<ExtrasOptionFeatureDto> Features { get; set; } = [];
 }

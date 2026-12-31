@@ -16,11 +16,11 @@ const activeOrganization: OrganizationDetails = {
     id: 's1', status: 'Active', planId: 'business', planName: 'Business', isUnrestricted: false, versionNumber: 1, interval: 'Monthly',
     regionName: 'Asia', gatewayName: 'Cash', currency: 'PKR', amount: 9500, startedAt: '2026-12-01T10:00:00Z',
     currentPeriodStart: '2026-12-01', currentPeriodLastDay: '2026-12-31', trialEndsAt: null,
-    applications: [{ applicationId: 'suites', name: 'Suites', features: [] }],
+    applications: [{ applicationId: 'everinn', name: 'Everinn', features: [] }],
   },
   nextInvoice: null,
   invoiceCount: 1,
-  applications: [{ applicationId: 'suites', name: 'Suites', inPlan: true, canLink: true }],
+  applications: [{ applicationId: 'everinn', name: 'Everinn', inPlan: true, canLink: true }],
 }
 
 const plansPage: PlanOptionsPage = {
@@ -28,7 +28,7 @@ const plansPage: PlanOptionsPage = {
   items: [{
     id: 'growth', name: 'Growth', description: 'For bigger teams', interval: 'Monthly', isPublic: true, isUnrestricted: false,
     trialDays: 0, seatBillingModel: 'SeatBundle', priceId: 'price', currency: 'PKR', amount: 9500, gatewayName: 'Cash', isCash: true,
-    applications: [{ applicationId: 'suites', name: 'Suites', features: [] }],
+    applications: [{ applicationId: 'everinn', name: 'Everinn', features: [] }],
   }],
   totalItems: 1,
   pageNumber: 1,

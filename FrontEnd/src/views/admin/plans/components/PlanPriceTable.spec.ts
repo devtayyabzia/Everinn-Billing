@@ -16,12 +16,12 @@ function price(overrides: Partial<PlanPrice>): PlanPrice {
     isActive: true,
     createdAt: '2026-12-03T00:00:00Z',
     isReplaced: false,
-    extras: [{ applicationFeatureId: 'suite-users', applicationName: 'Suite', featureName: 'Users', amount: 4 }],
+    extras: [{ applicationFeatureId: 'everinn-users', applicationName: 'Everinn', featureName: 'Users', amount: 4 }],
     ...overrides,
   }
 }
 
-const extraFeatures = [{ applicationFeatureId: 'suite-users', applicationName: 'Suite', featureName: 'Users', additionalQuantityStep: 5, maxAdditionalQuantity: 50 }]
+const extraFeatures = [{ applicationFeatureId: 'everinn-users', applicationName: 'Everinn', featureName: 'Users', additionalQuantityStep: 5, maxAdditionalQuantity: 50 }]
 
 function render(props: Record<string, unknown> = {}) {
   const prices = [price({}), price({ id: 'p2', gatewayId: 'cash', gatewayName: 'Cash', amount: 45, isActive: false, replacedPriceId: 'p0' })]
@@ -53,7 +53,7 @@ describe('PlanPriceTable', () => {
     expect(rows[3]!.findAll('[role="cell"]').map(cell => cell.text())).toEqual(['40.00', '40.00', '—'])
     const extraRow = rows[4]!.findAll('[role="cell"]').map(cell => cell.text())
     expect(extraRow).toEqual(['4.00', '4.00', '—'])
-    expect(rows[4]!.find('[role="rowheader"]').text()).toContain('Suite, extra users')
+    expect(rows[4]!.find('[role="rowheader"]').text()).toContain('Everinn, extra users')
   })
 
   it('says module prices are for each user in a per-seat plan', () => {

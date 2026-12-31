@@ -7,7 +7,7 @@
 
 ## Prerequisite (noted 2026-12-18)
 
-Organizations must be created in the applications their plan includes before T35 is fully useful (see "Products, later" in the roadmap, and [SuitesIntegration.md](./SuitesIntegration.md)). Updated 2026-12-19: Company Suits counts its own usage, so T35b is not needed for now.
+Organizations must be created in the applications their plan includes before T35 is fully useful (see "Products, later" in the roadmap, and [EverinnIntegration.md](./EverinnIntegration.md)). Updated 2026-12-19: Everinn counts its own usage, so T35b is not needed for now.
 
 ---
 
@@ -59,8 +59,8 @@ When an organization is on a trial subscription, do they get:
 **Answer:** ___
 
 ### 4. Shared features across products
-If Suites and TimeLinks both expose a "Users" feature, are the counts:
-- **Separate** per product (10 Suites users + 10 TimeLinks users = two separate limits)?
+If Everinn and TimeLinks both expose a "Users" feature, are the counts:
+- **Separate** per product (10 Everinn users + 10 TimeLinks users = two separate limits)?
 - **Shared** (one pool of 10 users across both products)?
 - **Reported by one product only** (which one)?
 

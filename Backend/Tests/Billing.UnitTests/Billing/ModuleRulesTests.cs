@@ -10,8 +10,8 @@ public class ModuleRulesTests
 
     private static readonly Guid[] AlwaysIncluded =
     [
-        ApplicationFeatures.SuitesUsersId, ApplicationFeatures.SuitesCalendarId, ApplicationFeatures.SuitesNoticeBoardId,
-        ApplicationFeatures.SuitesEmployeesId, ApplicationFeatures.SuitesDocumentsId, ApplicationFeatures.SuitesLeavesId
+        ApplicationFeatures.EverinnUsersId, ApplicationFeatures.EverinnCalendarId, ApplicationFeatures.EverinnNoticeBoardId,
+        ApplicationFeatures.EverinnEmployeesId, ApplicationFeatures.EverinnDocumentsId, ApplicationFeatures.EverinnLeavesId
     ];
 
     [Fact]
@@ -62,21 +62,21 @@ public class ModuleRulesTests
     [Fact]
     public void AMandatoryModule_CannotBeLeftOut()
         => Assert.Equal(
-            ["Leaves is required in every plan that includes Suites."],
-            Problems(AlwaysIncluded.Except([ApplicationFeatures.SuitesLeavesId])));
+            ["Leaves is required in every plan that includes Everinn."],
+            Problems(AlwaysIncluded.Except([ApplicationFeatures.EverinnLeavesId])));
 
     [Fact]
     public void AnOptionalFeature_NeedsTheMandatoryOnesOfItsModule()
         => Assert.Equal(
             [
-                "Client Management is part of Work Management in Suites. Include it too, or leave Work Management out.",
-                "Projects is part of Work Management in Suites. Include it too, or leave Work Management out."
+                "Client Management is part of Work Management in Everinn. Include it too, or leave Work Management out.",
+                "Projects is part of Work Management in Everinn. Include it too, or leave Work Management out."
             ],
-            Problems([.. AlwaysIncluded, ApplicationFeatures.SuitesBoardsId]).Order());
+            Problems([.. AlwaysIncluded, ApplicationFeatures.EverinnBoardsId]).Order());
 
     [Fact]
     public void AModuleLeftOutCompletely_IsFine()
-        => Assert.Empty(Problems([.. AlwaysIncluded, ApplicationFeatures.SuitesAssetsId]));
+        => Assert.Empty(Problems([.. AlwaysIncluded, ApplicationFeatures.EverinnAssetsId]));
 
     [Fact]
     public void AModule_NeedsTheModulesItDependsOn()
@@ -92,8 +92,8 @@ public class ModuleRulesTests
     }
 
     private static List<string> Problems(IEnumerable<Guid> enabled) => ModuleRules.FindProblems(
-        "Suites",
-        Modules.Values.Where(module => module.ApplicationId == Applications.SuitesId).Select(PlanModule.From).ToList(),
-        Features.Where(feature => feature.ApplicationId == Applications.SuitesId).Select(PlanModuleFeature.From).ToList(),
+        "Everinn",
+        Modules.Values.Where(module => module.ApplicationId == Applications.EverinnId).Select(PlanModule.From).ToList(),
+        Features.Where(feature => feature.ApplicationId == Applications.EverinnId).Select(PlanModuleFeature.From).ToList(),
         enabled.ToHashSet());
 }

@@ -23,18 +23,18 @@ public class PlanModulesSeederTests
     [Fact]
     public async Task MissingMandatoryFeatures_ReachExistingPlansAndSubscriptions_AndNothingElseChanges()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var versionId = await context.TenantSubscriptions.IgnoreQueryFilters()
             .Where(item => item.TenantId == organizationId).Select(item => item.BillingPlanVersionId).SingleAsync();
         var planFeatures = context.BillingPlanFeatures.Where(feature => feature.PlanApplication.BillingPlanVersionId == versionId);
         var copiedFeatures = context.SubscriptionPlanFeatures.IgnoreQueryFilters().Where(feature => feature.TenantId == organizationId);
-        await planFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesDocumentsId).ExecuteDeleteAsync();
-        await copiedFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesDocumentsId).ExecuteDeleteAsync();
-        await planFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesLeavesId)
+        await planFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnDocumentsId).ExecuteDeleteAsync();
+        await copiedFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnDocumentsId).ExecuteDeleteAsync();
+        await planFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnLeavesId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(feature => feature.IsEnabled, false));
-        await copiedFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesLeavesId)
+        await copiedFeatures.Where(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnLeavesId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(feature => feature.IsEnabled, false));
 
         PlanModulesSeeder.Seed(context, NullLogger.Instance);
@@ -42,21 +42,21 @@ public class PlanModulesSeederTests
 
         Guid[] expected =
         [
-            .. SuitesPlanFeatures.AlwaysOn, ApplicationFeatures.SuitesUsersId,
-            ApplicationFeatures.SuitesProjectsId, ApplicationFeatures.SuitesClientManagementId
+            .. EverinnPlanFeatures.AlwaysOn, ApplicationFeatures.EverinnUsersId,
+            ApplicationFeatures.EverinnProjectsId, ApplicationFeatures.EverinnClientManagementId
         ];
         var inPlan = await planFeatures.AsNoTracking().Where(feature => feature.IsEnabled).ToListAsync();
         var inCopy = await copiedFeatures.AsNoTracking().Where(feature => feature.IsEnabled).ToListAsync();
         Assert.Equal(expected.Order(), inPlan.Select(feature => feature.ApplicationFeatureId).Order());
         Assert.Equal(expected.Order(), inCopy.Select(feature => feature.ApplicationFeatureId).Order());
-        Assert.Equal(10, inPlan.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesUsersId).Quantity);
-        Assert.Equal(3, inCopy.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.SuitesProjectsId).Quantity);
+        Assert.Equal(10, inPlan.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnUsersId).Quantity);
+        Assert.Equal(3, inCopy.Single(feature => feature.ApplicationFeatureId == ApplicationFeatures.EverinnProjectsId).Quantity);
     }
 
     [Fact]
     public async Task APriceFromBeforeModules_KeepsItsAmountOnOneModule_AndTheOthersCostNothing()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var versionId = await context.TenantSubscriptions.IgnoreQueryFilters()
@@ -70,7 +70,7 @@ public class PlanModulesSeederTests
         var price = await context.BillingPlanPrices.AsNoTracking().Include(item => item.Modules)
             .SingleAsync(item => item.BillingPlanVersionId == versionId);
         Assert.Equal(3, price.Modules.Count);
-        Assert.Equal(price.Amount, price.Modules.Single(module => module.ModuleId == ApplicationModules.SuitesCoreId).Amount);
+        Assert.Equal(price.Amount, price.Modules.Single(module => module.ModuleId == ApplicationModules.EverinnCoreId).Amount);
         Assert.Equal(price.Amount, price.Modules.Sum(module => module.Amount));
     }
 }

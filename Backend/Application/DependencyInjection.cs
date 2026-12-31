@@ -22,7 +22,7 @@ public static class DependencyInjection
         services.AddScoped<PlanPublishService>();
         services.AddScoped<SubscriptionLifecycleService>();
         services.AddScoped<RenewalService>();
-        services.AddScoped<SuitesSubscriptionService>();
+        services.AddScoped<EverinnSubscriptionService>();
         services.AddScoped<GatewayService>();
         services.AddScoped<ApplicationService>();
         services.AddScoped<OrganizationService>();
@@ -35,8 +35,8 @@ public static class DependencyInjection
         services.AddScoped<InvoiceEmailService>();
         services.AddScoped<ChoosePlanService>();
         services.AddScoped<ExtrasPurchaseService>();
-        services.AddScoped<SuitesLinkService>();
-        services.AddScoped<SuitesSetupService>();
+        services.AddScoped<EverinnLinkService>();
+        services.AddScoped<EverinnSetupService>();
         services.AddScoped<PolarPaymentService>();
         services.AddScoped<PolarWebhookService>();
         services.AddSingleton(TimeProvider.System);

@@ -10,14 +10,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Billing.IntegrationTests.Subscriptions;
 
-// The plan includes 10 users, 3 projects with clients, and the mandatory modules of Suites. The organization has the same id in both applications.
+// The plan includes 10 users, 3 projects with clients, and the mandatory modules of Everinn. The organization has the same id in both applications.
 // The API leaves out fields that are null.
 [Collection(ApiCollection.Name)]
-public class SuitesSubscriptionEndpointTests
+public class EverinnSubscriptionEndpointTests
 {
     private readonly BillingApiFactory _factory;
 
-    public SuitesSubscriptionEndpointTests(BillingApiFactory factory)
+    public EverinnSubscriptionEndpointTests(BillingApiFactory factory)
     {
         _factory = factory;
     }
@@ -25,25 +25,25 @@ public class SuitesSubscriptionEndpointTests
     [Fact]
     public async Task ReturnsThePlanAndItsLimits()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
 
         var subscription = await ReadAsync(organizationId);
 
         Assert.Equal((organizationId, "Active"), (subscription.GetProperty("organizationId").GetGuid(), subscription.GetProperty("status").GetString()));
-        Assert.StartsWith("Suites ", subscription.GetProperty("planName").GetString());
+        Assert.StartsWith("Everinn ", subscription.GetProperty("planName").GetString());
         Assert.Equal((true, false, 10), Limits(subscription, "users"));
         Assert.Equal((true, false, 3), Limits(subscription, "projects"));
         Assert.Equal((false, false, (int?)null), Limits(subscription, "boards"));
         Assert.Equal((true, false, (int?)null), Limits(subscription, "leaves"));
         Assert.Equal((false, false, (int?)null), Limits(subscription, "jobs"));
-        // Every Suites feature in the catalogue, which other tests may add to.
-        Assert.Equal(await SuitesFeatureCountAsync(), subscription.GetProperty("features").GetArrayLength());
+        // Every Everinn feature in the catalogue, which other tests may add to.
+        Assert.Equal(await EverinnFeatureCountAsync(), subscription.GetProperty("features").GetArrayLength());
     }
 
     [Fact]
     public async Task OnlyPaidExtrasRaiseTheLimit()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         await ChangeAsync(async context =>
         {
             var subscription = await context.TenantSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.TenantId == organizationId);
@@ -58,7 +58,7 @@ public class SuitesSubscriptionEndpointTests
     [Fact]
     public async Task ACancelledSubscription_IsStillReported()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         await ChangeAsync(async context =>
         {
             var subscription = await context.TenantSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.TenantId == organizationId);
@@ -72,7 +72,7 @@ public class SuitesSubscriptionEndpointTests
     [Fact]
     public async Task AFeatureDisabledForEveryone_StaysInThePlan_WithTheMessage()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         await SetProjectsDisabledAsync(true);
         try
         {
@@ -91,7 +91,7 @@ public class SuitesSubscriptionEndpointTests
     [Fact]
     public async Task AnUnrestrictedPlan_HasEverythingOnAndUnlimited()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         await ChangeAsync(async context =>
         {
             var versionId = await context.BillingPlanVersions.Where(version => version.Plan.IsUnrestricted && version.IsCurrent).Select(version => version.Id).SingleAsync();
@@ -108,7 +108,7 @@ public class SuitesSubscriptionEndpointTests
     [Fact]
     public async Task ABlockedLink_SwitchesEveryFeatureOff()
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
         await ChangeAsync(context => context.OrganizationApplications.Where(link => link.OrganizationId == organizationId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(link => link.IsActive, false)));
 
@@ -118,7 +118,7 @@ public class SuitesSubscriptionEndpointTests
     }
 
     [Fact]
-    public async Task AnOrganizationNotLinkedToSuites_GetsASuccessWithoutData()
+    public async Task AnOrganizationNotLinkedToEverinn_GetsASuccessWithoutData()
     {
         using var response = await SendAsync(Guid.NewGuid());
 
@@ -130,7 +130,7 @@ public class SuitesSubscriptionEndpointTests
 
     [Theory]
     [InlineData("another secret", 0)]
-    [InlineData(TestSettings.SuitesSigningSecret, -301)]
+    [InlineData(TestSettings.EverinnSigningSecret, -301)]
     [InlineData(null, 0)]
     public async Task ARequestThatIsNotSignedProperly_IsRefused(string? secret, int secondsOff)
     {
@@ -139,10 +139,10 @@ public class SuitesSubscriptionEndpointTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private async Task<int> SuitesFeatureCountAsync()
+    private async Task<int> EverinnFeatureCountAsync()
     {
         using var scope = _factory.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().ApplicationFeatures.CountAsync(feature => feature.ApplicationId == Applications.SuitesId);
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().ApplicationFeatures.CountAsync(feature => feature.ApplicationId == Applications.EverinnId);
     }
 
     private async Task<JsonElement> ReadAsync(Guid organizationId)
@@ -153,7 +153,7 @@ public class SuitesSubscriptionEndpointTests
         return JsonDocument.Parse(body).RootElement.GetProperty("data");
     }
 
-    private async Task<HttpResponseMessage> SendAsync(Guid organizationId, string? secret = TestSettings.SuitesSigningSecret, int secondsOff = 0)
+    private async Task<HttpResponseMessage> SendAsync(Guid organizationId, string? secret = TestSettings.EverinnSigningSecret, int secondsOff = 0)
     {
         var path = $"/api/integrations/suites/organizations/{organizationId}/subscription";
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -161,7 +161,7 @@ public class SuitesSubscriptionEndpointTests
         {
             var timestamp = DateTimeOffset.UtcNow.AddSeconds(secondsOff).ToUnixTimeSeconds().ToString();
             request.Headers.Add("X-Timestamp", timestamp);
-            request.Headers.Add("X-Signature", SuitesClient.Sign(secret, timestamp, "GET", path, body: ""));
+            request.Headers.Add("X-Signature", EverinnClient.Sign(secret, timestamp, "GET", path, body: ""));
         }
         return await _factory.CreateClient().SendAsync(request);
     }
@@ -178,7 +178,7 @@ public class SuitesSubscriptionEndpointTests
     private Task SetProjectsDisabledAsync(bool isDisabled)
         => ChangeAsync(async context =>
         {
-            var feature = await context.ApplicationFeatures.SingleAsync(item => item.Id == ApplicationFeatures.SuitesProjectsId);
+            var feature = await context.ApplicationFeatures.SingleAsync(item => item.Id == ApplicationFeatures.EverinnProjectsId);
             feature.IsDisabled = isDisabled;
             feature.DisabledReason = isDisabled ? FeatureDisabledReason.Maintenance : null;
             feature.DisabledMessage = isDisabled ? "Back soon" : null;
@@ -192,7 +192,7 @@ public class SuitesSubscriptionEndpointTests
         Id = Guid.NewGuid(),
         TenantId = subscription.TenantId,
         TenantSubscriptionId = subscription.Id,
-        ApplicationFeatureId = ApplicationFeatures.SuitesUsersId,
+        ApplicationFeatureId = ApplicationFeatures.EverinnUsersId,
         Quantity = quantity,
         BillingPlanPriceId = subscription.BillingPlanPriceId,
         Status = status,

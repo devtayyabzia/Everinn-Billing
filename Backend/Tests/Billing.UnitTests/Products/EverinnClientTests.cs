@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Billing.UnitTests.Products;
 
-public class SuitesClientTests
+public class EverinnClientTests
 {
     private const string OrganizationId = "0b6f2c1e-5d1a-4a52-9f6e-2f9b0a7c3d11";
 
@@ -26,9 +26,9 @@ public class SuitesClientTests
 
         Assert.Equal((12, 5), (usage["users"], usage["projects"]));
         var path = $"/api/integrations/billing/organizations/{OrganizationId}/usage";
-        Assert.Equal($"https://suites.test/server{path}", sent!.RequestUri!.ToString());
+        Assert.Equal($"https://everinn.test/server{path}", sent!.RequestUri!.ToString());
         var timestamp = sent.Headers.GetValues("X-Timestamp").Single();
-        Assert.Equal(SuitesClient.Sign("secret", timestamp, "GET", path, ""), sent.Headers.GetValues("X-Signature").Single());
+        Assert.Equal(EverinnClient.Sign("secret", timestamp, "GET", path, ""), sent.Headers.GetValues("X-Signature").Single());
     }
 
     [Theory]
@@ -50,9 +50,9 @@ public class SuitesClientTests
         await Assert.ThrowsAsync<TimeoutException>(() => client.GetUsageAsync(OrganizationId));
     }
 
-    private static SuitesClient Client(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(
+    private static EverinnClient Client(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(
         new HttpClient(new Handler(answer)),
-        Options.Create(new SuitesConfig { BaseUrl = "https://suites.test/server/", SigningSecret = "secret" }));
+        Options.Create(new EverinnConfig { BaseUrl = "https://everinn.test/server/", SigningSecret = "secret" }));
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {

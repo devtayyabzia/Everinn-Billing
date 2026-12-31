@@ -1,6 +1,6 @@
 # Billing — Tracking Hub
 
-Per-tenant billing for Suite360.
+Per-tenant billing for Everinn.
 
 ```text
 Plan catalog     BillingPlan → BillingPlanFeature

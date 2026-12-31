@@ -31,7 +31,7 @@ public sealed class ExtrasPurchaseService
     private readonly TimeProvider _clock;
     private readonly IEmailService _emails;
     private readonly AdminPortalConfig _portal;
-    private readonly ISuitesClient _suites;
+    private readonly IEverinnClient _everinn;
     private readonly IPolarClient _polar;
     private readonly PolarPaymentService _polarPayments;
     private readonly ILogger<ExtrasPurchaseService> _logger;
@@ -39,7 +39,7 @@ public sealed class ExtrasPurchaseService
     public ExtrasPurchaseService(
         IOrganizationRepository organizations, ISubscriptionRepository subscriptions, IInvoiceRepository invoices,
         ICompanyProfileRepository company, TimeProvider clock, IEmailService emails, IOptions<AdminPortalConfig> portal,
-        ISuitesClient suites, IPolarClient polar, PolarPaymentService polarPayments, ILogger<ExtrasPurchaseService> logger)
+        IEverinnClient everinn, IPolarClient polar, PolarPaymentService polarPayments, ILogger<ExtrasPurchaseService> logger)
     {
         _organizations = organizations;
         _subscriptions = subscriptions;
@@ -48,7 +48,7 @@ public sealed class ExtrasPurchaseService
         _clock = clock;
         _emails = emails;
         _portal = portal.Value;
-        _suites = suites;
+        _everinn = everinn;
         _polar = polar;
         _polarPayments = polarPayments;
         _logger = logger;
@@ -65,7 +65,7 @@ public sealed class ExtrasPurchaseService
         var periodDays = BillingPeriod.DaysInPeriod(subscription.CurrentPeriodStart, subscription.CurrentPeriodEnd);
         var daysLeft = BillingPeriod.DaysLeft(subscription.CurrentPeriodStart, subscription.CurrentPeriodEnd, today);
         var openInvoice = OpenExtrasInvoice(subscription);
-        var usage = await GetSuitesUsageAsync(organization, cancellationToken);
+        var usage = await GetEverinnUsageAsync(organization, cancellationToken);
         var currency = subscription.PlanPrice!.Currency;
 
         return new ExtrasOptionsDto
@@ -87,7 +87,7 @@ public sealed class ExtrasPurchaseService
                     .Select(feature => (Feature: feature, Extra: subscription.PlanPrice.FeatureExtras.FirstOrDefault(extra => extra.SubscriptionPlanFeatureId == feature.Id)))
                     .Where(item => item.Extra != null)
                     .Select(item => ToOption(subscription, item.Feature, item.Extra!.ExtraPackAmount, daysLeft, periodDays, currency,
-                        application.ApplicationId == Applications.SuitesId ? usage.Values : null)))
+                        application.ApplicationId == Applications.EverinnId ? usage.Values : null)))
                 .ToList()
         };
     }
@@ -140,7 +140,7 @@ public sealed class ExtrasPurchaseService
 
     #region Private helpers
 
-    private sealed record SuitesUsage(bool Available, IReadOnlyDictionary<string, int>? Values);
+    private sealed record EverinnUsage(bool Available, IReadOnlyDictionary<string, int>? Values);
 
     private async Task<Organization> LoadOrganizationAsync(Guid organizationId)
         => await _organizations.GetBySpec(new OrganizationSpecification { Id = organizationId, IgnoreQueryFilters = true, IncludeDetails = true })
@@ -182,20 +182,20 @@ public sealed class ExtrasPurchaseService
         };
     }
 
-    // Only Company Suits reports usage for now. The dialog still opens without it: usage is shown, never required.
-    private async Task<SuitesUsage> GetSuitesUsageAsync(Organization organization, CancellationToken cancellationToken)
+    // Only Everinn reports usage for now. The dialog still opens without it: usage is shown, never required.
+    private async Task<EverinnUsage> GetEverinnUsageAsync(Organization organization, CancellationToken cancellationToken)
     {
-        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.SuitesId);
+        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.EverinnId);
         if (link == null)
-            return new SuitesUsage(true, null);
+            return new EverinnUsage(true, null);
         try
         {
-            return new SuitesUsage(true, await _suites.GetUsageAsync(link.ExternalOrganizationId, cancellationToken));
+            return new EverinnUsage(true, await _everinn.GetUsageAsync(link.ExternalOrganizationId, cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _logger.LogError(exception, "Reading the usage of Company Suits organization {SuitesOrganizationId} failed.", link.ExternalOrganizationId);
-            return new SuitesUsage(false, null);
+            _logger.LogError(exception, "Reading the usage of Everinn organization {EverinnOrganizationId} failed.", link.ExternalOrganizationId);
+            return new EverinnUsage(false, null);
         }
     }
 

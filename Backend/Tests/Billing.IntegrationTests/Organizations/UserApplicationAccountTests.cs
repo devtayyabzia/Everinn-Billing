@@ -23,7 +23,7 @@ public class UserApplicationAccountTests
         var userId = await SeedUserAsync();
         var organizationId = await SeedOrganizationAsync();
 
-        await AddAccountAsync(userId, organizationId, Applications.SuitesId, Guid.NewGuid().ToString());
+        await AddAccountAsync(userId, organizationId, Applications.EverinnId, Guid.NewGuid().ToString());
         await AddAccountAsync(userId, organizationId, Applications.TimeLinksId, Guid.NewGuid().ToString());
 
         using var scope = _factory.Services.CreateScope();
@@ -36,10 +36,10 @@ public class UserApplicationAccountTests
     {
         var userId = await SeedUserAsync();
         var organizationId = await SeedOrganizationAsync();
-        await AddAccountAsync(userId, organizationId, Applications.SuitesId, Guid.NewGuid().ToString());
+        await AddAccountAsync(userId, organizationId, Applications.EverinnId, Guid.NewGuid().ToString());
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            AddAccountAsync(userId, organizationId, Applications.SuitesId, Guid.NewGuid().ToString()));
+            AddAccountAsync(userId, organizationId, Applications.EverinnId, Guid.NewGuid().ToString()));
     }
 
     [Fact]
@@ -50,8 +50,8 @@ public class UserApplicationAccountTests
         var acme = await SeedOrganizationAsync();
         var beta = await SeedOrganizationAsync();
 
-        await AddAccountAsync(userId, acme, Applications.SuitesId, externalId);
-        await AddAccountAsync(userId, beta, Applications.SuitesId, externalId);
+        await AddAccountAsync(userId, acme, Applications.EverinnId, externalId);
+        await AddAccountAsync(userId, beta, Applications.EverinnId, externalId);
 
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -65,8 +65,8 @@ public class UserApplicationAccountTests
         var userId = await SeedUserAsync();
         var acme = await SeedOrganizationAsync();
         var beta = await SeedOrganizationAsync();
-        await AddAccountAsync(userId, acme, Applications.SuitesId, "u-1");
-        await AddAccountAsync(userId, beta, Applications.SuitesId, "u-1");
+        await AddAccountAsync(userId, acme, Applications.EverinnId, "u-1");
+        await AddAccountAsync(userId, beta, Applications.EverinnId, "u-1");
 
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -76,9 +76,9 @@ public class UserApplicationAccountTests
         await context.SaveChangesAsync();
 
         Assert.Equal(1, await context.UserApplicationAccounts.CountAsync(entity =>
-            entity.OrganizationId == acme && entity.ApplicationId == Applications.SuitesId && entity.IsActive));
+            entity.OrganizationId == acme && entity.ApplicationId == Applications.EverinnId && entity.IsActive));
         Assert.Equal(0, await context.UserApplicationAccounts.CountAsync(entity =>
-            entity.OrganizationId == beta && entity.ApplicationId == Applications.SuitesId && entity.IsActive));
+            entity.OrganizationId == beta && entity.ApplicationId == Applications.EverinnId && entity.IsActive));
     }
 
     [Fact]
@@ -86,10 +86,10 @@ public class UserApplicationAccountTests
     {
         var organizationId = await SeedOrganizationAsync();
         var externalId = Guid.NewGuid().ToString();
-        await AddAccountAsync(await SeedUserAsync(), organizationId, Applications.SuitesId, externalId);
+        await AddAccountAsync(await SeedUserAsync(), organizationId, Applications.EverinnId, externalId);
 
         await Assert.ThrowsAsync<DbUpdateException>(async () =>
-            await AddAccountAsync(await SeedUserAsync(), organizationId, Applications.SuitesId, externalId));
+            await AddAccountAsync(await SeedUserAsync(), organizationId, Applications.EverinnId, externalId));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class UserApplicationAccountTests
         var userId = await SeedUserAsync();
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            AddAccountAsync(userId, Guid.NewGuid(), Applications.SuitesId, Guid.NewGuid().ToString()));
+            AddAccountAsync(userId, Guid.NewGuid(), Applications.EverinnId, Guid.NewGuid().ToString()));
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class UserApplicationAccountTests
         var userId = await SeedUserAsync();
         var organizationId = await SeedOrganizationAsync();
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AddAccountAsync(userId, organizationId, Applications.SuitesId, ""));
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddAccountAsync(userId, organizationId, Applications.EverinnId, ""));
     }
 
     private async Task<Guid> SeedOrganizationAsync()

@@ -28,7 +28,7 @@ public sealed class OrganizationService
     private readonly IEmailService _emails;
     private readonly PolarPaymentService _polarPayments;
     private readonly ICurrentUser _currentUser;
-    private readonly ISuitesClient _suites;
+    private readonly IEverinnClient _everinn;
     private readonly IAppJobQueue _jobs;
     private readonly TimeProvider _clock;
     private readonly ILogger<OrganizationService> _logger;
@@ -44,7 +44,7 @@ public sealed class OrganizationService
         IEmailService emails,
         PolarPaymentService polarPayments,
         ICurrentUser currentUser,
-        ISuitesClient suites,
+        IEverinnClient everinn,
         IAppJobQueue jobs,
         TimeProvider clock,
         ILogger<OrganizationService> logger)
@@ -59,7 +59,7 @@ public sealed class OrganizationService
         _emails = emails;
         _polarPayments = polarPayments;
         _currentUser = currentUser;
-        _suites = suites;
+        _everinn = everinn;
         _jobs = jobs;
         _clock = clock;
         _logger = logger;
@@ -143,9 +143,9 @@ public sealed class OrganizationService
         var owner = existingOwner ?? newOwner!;
 
         var organization = await NewOrganization(request, countryCode, region, owner.Id, now, cancellationToken);
-        var includesSuites = applicationIds.Contains(Applications.SuitesId);
-        if (includesSuites)
-            await CheckOwnerForSuitesAsync(organization.Slug, ownerEmail, $"{nameof(request.Owner)}.{nameof(request.Owner.Email)}", cancellationToken);
+        var includesEverinn = applicationIds.Contains(Applications.EverinnId);
+        if (includesEverinn)
+            await CheckOwnerForEverinnAsync(organization.Slug, ownerEmail, $"{nameof(request.Owner)}.{nameof(request.Owner.Email)}", cancellationToken);
         var company = await _company.GetProfileAsync(cancellationToken);
         var parties = InvoiceParties.For(company, organization, countryName, owner.Email);
         var built = FirstSubscription.Build(
@@ -178,13 +178,13 @@ public sealed class OrganizationService
         await transaction.CommitAsync(cancellationToken);
 
         // Queued only after the commit, so the job always finds the organization.
-        if (includesSuites)
-            _jobs.QueueSuitesSetup(organization.Id, _currentUser.UserId);
+        if (includesEverinn)
+            _jobs.QueueEverinnSetup(organization.Id, _currentUser.UserId);
 
         return new CreatedOrganizationDto
         {
             Id = organization.Id,
-            SuitesSetupQueued = includesSuites,
+            EverinnSetupQueued = includesEverinn,
             Slug = organization.Slug,
             OwnerUserId = owner.Id,
             SubscriptionId = built.Subscription.Id,
@@ -198,22 +198,22 @@ public sealed class OrganizationService
         };
     }
 
-    // Suits refuses an admin account as an owner, so that is said on the form. Suits being down never stops the create:
+    // Everinn refuses an admin account as an owner, so that is said on the form. Everinn being down never stops the create:
     // the setup job checks again and is retried.
-    private async Task CheckOwnerForSuitesAsync(string slug, string ownerEmail, string emailKey, CancellationToken cancellationToken)
+    private async Task CheckOwnerForEverinnAsync(string slug, string ownerEmail, string emailKey, CancellationToken cancellationToken)
     {
-        SuitesOrganizationCheck check;
+        EverinnOrganizationCheck check;
         try
         {
-            check = await _suites.CheckOrganizationAsync(slug, ownerEmail, cancellationToken);
+            check = await _everinn.CheckOrganizationAsync(slug, ownerEmail, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TimeoutException)
         {
-            _logger.LogWarning(exception, "Company Suits did not answer the owner check for {Slug}; the organization is created anyway.", slug);
+            _logger.LogWarning(exception, "Everinn did not answer the owner check for {Slug}; the organization is created anyway.", slug);
             return;
         }
         if (check.OwnerIsAdminAccount)
-            throw new UserVisibleException("This email belongs to a Company Suits admin. Use another email for the owner.", key: emailKey);
+            throw new UserVisibleException("This email belongs to an Everinn admin. Use another email for the owner.", key: emailKey);
     }
 
     private async Task<Organization> NewOrganization(

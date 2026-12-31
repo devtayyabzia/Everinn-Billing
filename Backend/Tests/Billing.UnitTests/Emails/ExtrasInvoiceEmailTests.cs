@@ -13,7 +13,7 @@ public class ExtrasInvoiceEmailTests
         new(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance);
 
     private static ExtrasInvoiceEmail Email(string? payLink) => new(
-        "Ayesha", "Indus Logistics", "INV-2027-000014", "PKR 905", "5 extra Suites users",
+        "Ayesha", "Indus Logistics", "INV-2027-000014", "PKR 905", "5 extra Everinn users",
         new DateOnly(2027, 1, 21), new DateOnly(2027, 1, 26), payLink,
         new WelcomeEmailCompany("Example Ltd", "billing@example.com", "", "1 Main Road, Karachi"));
 
@@ -23,7 +23,7 @@ public class ExtrasInvoiceEmailTests
         var email = await Renderer.RenderAsync(Email(payLink: null));
 
         Assert.Equal("Your invoice for extras on Indus Logistics", email.Subject);
-        Assert.Contains("5 extra Suites users", email.Html);
+        Assert.Contains("5 extra Everinn users", email.Html);
         Assert.Contains("PKR 905", email.Html);
         Assert.Contains("26 Jan 2027", email.Html);
         Assert.Contains("Please pay by 21 Jan 2027", email.Html);

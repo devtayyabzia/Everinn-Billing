@@ -11,7 +11,7 @@ No application code was changed to write this document.
 
 The repo is a clean four-project .NET 9 solution that builds (0 errors, 34 nullable warnings). The EF model is in sync with its one migration (`20261204135516_Init`). Every billing entity is already mapped, but the only behaviour is login, logout and `/api/me`. There are no billing services, no billing controllers, no tests, no frontend and no git history.
 
-The documentation does not describe this repo. It was written for billing **inside Suite360** (namespace `Suite360.*`, paths `src/` and `web/`, `Tenant` and `TenantDetail`, Hangfire, `FileService`, leave and board controllers). This repo is a **standalone billing service for several products** (`Applications`: Suites, TimeLinks, Mattermost; `Organization` holds each product's org id; portals are `System`, `ServicePortal`, `ServiceClient`). The "Done" and "Partial" rows in `Status.md` and the daily logs describe Suite360 work. Almost none of that work exists here.
+The documentation does not describe this repo. It was written for billing **inside Everinn** (namespace `Suite360.*`, paths `src/` and `web/`, `Tenant` and `TenantDetail`, Hangfire, `FileService`, leave and board controllers). This repo is a **standalone billing service for several products** (`Applications`: Everinn, TimeLinks, Mattermost; `Organization` holds each product's org id; portals are `System`, `ServicePortal`, `ServiceClient`). The "Done" and "Partial" rows in `Status.md` and the daily logs describe Everinn work. Almost none of that work exists here.
 
 Two things must be settled before any feature work:
 
@@ -37,7 +37,7 @@ Packages are managed centrally (`Directory.Packages.props`): EF Core 9.0.11, Npg
 
 | Area | Entities | Notes |
 |---|---|---|
-| Products | `Application`, `ApplicationFeature` | Seeded: suites, timelinks, mattermost |
+| Products | `Application`, `ApplicationFeature` | Seeded: everinn, timelinks, mattermost |
 | Organization (the tenant) | `Organization`, `OrganizationDetail`, `OrganizationSettings` | `ITenant.TenantId` = `Organization.Id` |
 | Geography | `BillingRegion`, `Country`, `BillingCountry`, `BillingRegionGateway`, `Currency` (USD, AED, PKR) | |
 | Gateways | `BillingGateway` | Seeded: cash, polar, stripe |
@@ -56,19 +56,19 @@ Packages are managed centrally (`Directory.Packages.props`): EF Core 9.0.11, Npg
 - Responses are wrapped in `ApiResponseObject`. Errors are typed exceptions mapped by `GlobalExceptionHandlerMiddleware`.
 - Authorization uses `[RequiredPermissions]` and `[RequirePortal]`, or namespaces `Controllers.Admin`, `Controllers.Portal` and `Controllers.Client`.
 - Static seed sets (`Applications.ApplicationSet()`, `BillingGateways.GatewaySet()`, `Permissions.PermissionSet()`) are upserted on startup.
-- Nullable reference types are **enabled** in this repo. Task 15 says "this project does not enable nullable", which is true of Suite360 only.
+- Nullable reference types are **enabled** in this repo. Task 15 says "this project does not enable nullable", which is true of Everinn only.
 
 ## 3. Service boundary (blocking decision)
 
 These tasks assume billing runs inside the product process:
 
-| Task | Suite360 assumption | What it means for a standalone service |
+| Task | Everinn assumption | What it means for a standalone service |
 |---|---|---|
-| 06 Enforcement | `[RequiresFeature]` on Suite360 controllers | The product enforces. Billing exposes an entitlement read API, and possibly a client library or a signed entitlement token. |
+| 06 Enforcement | `[RequiresFeature]` on Everinn controllers | The product enforces. Billing exposes an entitlement read API, and possibly a client library or a signed entitlement token. |
 | 07 Usage | Count users, boards and projects in the same database | Products report counts to billing (push), or billing asks for them (pull). Billing cannot count rows it does not own. |
-| 15 Owner role | `TenantFeaturePermissionService` edits Suite360 roles | Billing publishes "entitlements changed". Each product updates its own roles. |
-| 03 Default tenant | Suite360's default tenant gets the unrestricted plan | Decide which organization in this service is the default, and which products it covers. |
-| Provisioning | Not covered | Who creates the Suites, TimeLinks or Mattermost org, and when is the id stored on `Organization`? |
+| 15 Owner role | `TenantFeaturePermissionService` edits Everinn roles | Billing publishes "entitlements changed". Each product updates its own roles. |
+| 03 Default tenant | Everinn's default tenant gets the unrestricted plan | Decide which organization in this service is the default, and which products it covers. |
+| Provisioning | Not covered | Who creates the Everinn, TimeLinks or Mattermost org, and when is the id stored on `Organization`? |
 
 Recommendation: billing is the **source of truth for entitlements and money**. Products are the **source of truth for usage and enforcement**. Products call a versioned, service-authenticated API (`GET /api/service/entitlements/{orgId}`) and report usage counts. Billing notifies products through an **outbox** (a table written in the same transaction, then delivered by a background worker), so a lost notification cannot leave a paid upgrade unapplied.
 
@@ -119,7 +119,7 @@ Ordered by impact.
 | T3 | `TenantId` on tenant rows has no FK to `Organization` | Orphaned rows are possible | Add the FKs |
 | T4 | Two feature catalogs (contradiction #2) | Entitlement math cannot join adjustments to plan features | Unify (needs a decision) |
 | T5 | The tenant filter returns **no rows** when no tenant is set. System-portal admins have `TenantId = null`. | Every platform screen must remember `IgnoreQueryFilters()`. Forgetting returns empty lists, not errors. | One explicit "platform scope" in the repository and a test that proves it |
-| T6 | `Application` layer references EF Core (`IQueryable`, `IDbContextTransaction` in `IGenericRepository`) | Clean Architecture leak | Accept as a convention (it matches Suite360), but add `IUnitOfWork` for transactions and keep `DbContext` out of services |
+| T6 | `Application` layer references EF Core (`IQueryable`, `IDbContextTransaction` in `IGenericRepository`) | Clean Architecture leak | Accept as a convention (it matches Everinn), but add `IUnitOfWork` for transactions and keep `DbContext` out of services |
 | T7 | Secrets in source: `SystemUserSeeder.Password = "Billing@360"`, JWT key in `appsettings.json`, issuer and audience not validated, token accepted from `?access_token=` | Weak production posture | Read secrets from configuration or user-secrets, validate issuer and audience, limit query tokens to endpoints that need them |
 | T8 | `X-Debug-TenantId` skips authentication in Development and sets the System portal | Safe only while `ASPNETCORE_ENVIRONMENT` is right | Remove it, or guard it with an explicit config flag |
 | T9 | `ApplicationsSeeder` hard-deletes applications that are no longer in code | Fails once features reference them (Restrict) | Deactivate instead, as the gateway seeder does |
@@ -136,16 +136,16 @@ These are questions to answer before the related phase. "Blocks" names the first
 
 | # | Question | Blocks |
 |---|---|---|
-| Q1 | Is this repo the replacement for billing inside Suite360, or a new product? Is any data migrated from Suite360? | Phase 0 |
+| Q1 | Is this repo the replacement for billing inside Everinn, or a new product? Is any data migrated from Everinn? | Phase 0 |
 | Q2 | Service boundary (section 3): auth between services, fail-open or fail-closed, entitlement caching, usage push or pull | Phase 4 |
 | Q3 | Resolve contradictions 1–15 (section 4) | Phase 0.2 |
-| Q4 | Can one plan bundle several products (Suites + TimeLinks)? Can one organization hold several subscriptions, one per product? | Phase 0.2 |
+| Q4 | Can one plan bundle several products (Everinn + TimeLinks)? Can one organization hold several subscriptions, one per product? | Phase 0.2 |
 | Q5 | Period rules: calendar or fixed days, anchor day, month-end handling, timezone for "today" (UTC or the organization's) | Phase 3 |
 | Q6 | Rounding per currency, and whether tax is ever in scope | Phase 1.3 |
 | Q7 | Trials: card required? What happens when a trial ends unpaid? PastDue grace days? Dunning retries? | Phase 5 |
 | Q8 | Cancellation, refunds and credit notes. Is unused upgrade credit really forfeited when payable is negative? | Phase 7 |
 | Q9 | Who creates the organization inside each product, and when? | Phase 2 |
-| Q10 | Which Vue apps are needed (system admin, organization portal, client)? Is the existing Suite360 admin UI ported or rebuilt? | Phase 9 |
+| Q10 | Which Vue apps are needed (system admin, organization portal, client)? Is the existing Everinn admin UI ported or rebuilt? | Phase 9 |
 | Q11 | Audit trail requirements beyond the snapshot columns | Phase 1 |
 | Q12 | Is Docker available locally and in CI for PostgreSQL integration tests? | Phase 0.1 |
 
@@ -192,7 +192,7 @@ One module per task. Each task ends with `dotnet build` and both test suites gre
 | Task | Deliverable |
 |---|---|
 | 2.1 Organization create [15] | Organization, detail, settings and owner user in one transaction. Billing country required. |
-| 2.2 Product links | Store and validate the Suites, TimeLinks and Mattermost org ids (depends on Q9) |
+| 2.2 Product links | Store and validate the Everinn, TimeLinks and Mattermost org ids (depends on Q9) |
 
 ### Phase 3 — Subscriptions
 

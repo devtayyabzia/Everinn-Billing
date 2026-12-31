@@ -13,7 +13,7 @@ public static class SubscriptionPlanCopy
     public static string ExtraLabel(ApplicationFeature feature)
         => string.IsNullOrWhiteSpace(feature.UnitLabel) ? feature.Name.ToLowerInvariant() : feature.UnitLabel;
 
-    /// <summary>"Suites, extra users, 2 packs of 10" for an invoice line; packs of 1 are not mentioned, the quantity says it.</summary>
+    /// <summary>"Everinn, extra users, 2 packs of 10" for an invoice line; packs of 1 are not mentioned, the quantity says it.</summary>
     public static string ExtraLineDescription(string applicationName, ApplicationFeature feature, int units, int step)
     {
         var description = $"{applicationName}, extra {ExtraLabel(feature)}";

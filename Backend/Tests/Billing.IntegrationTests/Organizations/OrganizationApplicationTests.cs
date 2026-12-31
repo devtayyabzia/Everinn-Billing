@@ -22,7 +22,7 @@ public class OrganizationApplicationTests
     {
         var organizationId = await SeedOrganizationAsync();
 
-        await LinkAsync(organizationId, Applications.SuitesId, Guid.NewGuid().ToString());
+        await LinkAsync(organizationId, Applications.EverinnId, Guid.NewGuid().ToString());
         await LinkAsync(organizationId, Applications.TimeLinksId, Random.Shared.Next(1, 1_000_000).ToString());
         await LinkAsync(organizationId, Applications.TeamLinksId, $"k{Guid.NewGuid():N}"[..26]);
 
@@ -37,20 +37,20 @@ public class OrganizationApplicationTests
     public async Task ASecondAccountInTheSameProduct_IsRefused()
     {
         var organizationId = await SeedOrganizationAsync();
-        await LinkAsync(organizationId, Applications.SuitesId, Guid.NewGuid().ToString());
+        await LinkAsync(organizationId, Applications.EverinnId, Guid.NewGuid().ToString());
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            LinkAsync(organizationId, Applications.SuitesId, Guid.NewGuid().ToString()));
+            LinkAsync(organizationId, Applications.EverinnId, Guid.NewGuid().ToString()));
     }
 
     [Fact]
     public async Task OneProductAccount_CannotBelongToTwoOrganizations()
     {
         var externalId = Guid.NewGuid().ToString();
-        await LinkAsync(await SeedOrganizationAsync(), Applications.SuitesId, externalId);
+        await LinkAsync(await SeedOrganizationAsync(), Applications.EverinnId, externalId);
 
         await Assert.ThrowsAsync<DbUpdateException>(async () =>
-            await LinkAsync(await SeedOrganizationAsync(), Applications.SuitesId, externalId));
+            await LinkAsync(await SeedOrganizationAsync(), Applications.EverinnId, externalId));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class OrganizationApplicationTests
     {
         var externalId = Guid.NewGuid().ToString();
 
-        await LinkAsync(await SeedOrganizationAsync(), Applications.SuitesId, externalId);
+        await LinkAsync(await SeedOrganizationAsync(), Applications.EverinnId, externalId);
         await LinkAsync(await SeedOrganizationAsync(), Applications.TimeLinksId, externalId);
     }
 
@@ -67,7 +67,7 @@ public class OrganizationApplicationTests
     {
         var organizationId = await SeedOrganizationAsync();
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => LinkAsync(organizationId, Applications.SuitesId, ""));
+        await Assert.ThrowsAsync<DbUpdateException>(() => LinkAsync(organizationId, Applications.EverinnId, ""));
     }
 
     private async Task<Guid> SeedOrganizationAsync()

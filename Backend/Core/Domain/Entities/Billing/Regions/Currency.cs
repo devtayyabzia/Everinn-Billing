@@ -1,6 +1,6 @@
 namespace Billing.Core.Domain.Entities.Billing;
 
-// ISO 4217 currencies by their ISO number, as Suite360 uses them; NA = not specified. Names, symbols, flags and
+// ISO 4217 currencies by their ISO number, as Everinn uses them; NA = not specified. Names, symbols, flags and
 // decimal places are in CurrencyCatalog. Never renumber a value: the number is what the database stores.
 public enum Currency
 {

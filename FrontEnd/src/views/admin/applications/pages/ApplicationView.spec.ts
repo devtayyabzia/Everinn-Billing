@@ -22,7 +22,7 @@ function feature(overrides: Partial<ApplicationFeature> = {}): ApplicationFeatur
 }
 
 function details(features: ApplicationFeature[]): ApplicationDetails {
-  return { id: 'suites', code: 'suites', name: 'Suites', description: 'Office suite', isActive: true, modules: [{ id: 'core', code: 'core', name: 'Core', description: '', isMandatory: true, requiredModuleIds: [] }], features }
+  return { id: 'everinn', code: 'everinn', name: 'Everinn', description: 'Office suite', isActive: true, modules: [{ id: 'core', code: 'core', name: 'Core', description: '', isMandatory: true, requiredModuleIds: [] }], features }
 }
 
 async function mountView(permissions: string[]) {
@@ -43,9 +43,9 @@ async function mountView(permissions: string[]) {
       { path: '/admin/applications/:id', name: 'application', component: ApplicationView, props: true },
     ],
   })
-  await router.push('/admin/applications/suites')
+  await router.push('/admin/applications/everinn')
   await router.isReady()
-  const view = mount({ render: () => h(TooltipProvider, () => h(ApplicationView, { id: 'suites' })) }, { global: { plugins: [router] }, attachTo: document.body })
+  const view = mount({ render: () => h(TooltipProvider, () => h(ApplicationView, { id: 'everinn' })) }, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
   return view
 }
@@ -119,7 +119,7 @@ describe('ApplicationView', () => {
     confirm!.click()
     await flushPromises()
 
-    expect(enableFeature).toHaveBeenCalledWith('suites', 'users')
+    expect(enableFeature).toHaveBeenCalledWith('everinn', 'users')
     expect(view.find('[data-test="status-users"]').text()).toBe('Enabled')
   })
 })

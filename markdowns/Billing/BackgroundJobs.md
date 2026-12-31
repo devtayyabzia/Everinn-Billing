@@ -1,11 +1,11 @@
 # Background jobs: one way to show long work
 
 **Date:** 2026-12-22
-**Status:** Agreed, not built. Work starts after Company Suits linking (organization creation in Suits, branch `feature/billing-create-organization` in Company Suits).
+**Status:** Agreed, not built. Work starts after Everinn linking (organization creation in Everinn, branch `feature/billing-create-organization` in Everinn).
 
 ## Why
 
-Some work takes too long to finish inside one request and can fail halfway. The first case is creating an organization whose plan includes Suites. The company must also be created in Company Suits, the plan loaded there, and the owner invited. More jobs like this will come, so every kind of job uses the same screens and the same tables.
+Some work takes too long to finish inside one request and can fail halfway. The first case is creating an organization whose plan includes Everinn. The company must also be created in Everinn, the plan loaded there, and the owner invited. More jobs like this will come, so every kind of job uses the same screens and the same tables.
 
 ## What the admin sees
 
@@ -67,8 +67,8 @@ Design: the "Background jobs" section on the Customers page of the design canvas
 | `Id` | uuid | |
 | `BackgroundJobId` | uuid, FK | Deleted with its job. |
 | `Order` | int | |
-| `Key` | text | Fixed code name, e.g. `CreateSuitesCompany`. The code finds a step by this, never by its label. |
-| `Label` | text | "Create the company in Company Suits" |
+| `Key` | text | Fixed code name, e.g. `CreateEverinnCompany`. The code finds a step by this, never by its label. |
+| `Label` | text | "Create the company in Everinn" |
 | `Status` | enum | `Waiting`, `Running`, `Retrying`, `Failed`, `Done` |
 | `Attempts` | int | |
 | `NextAttemptAt` | timestamptz, nullable | |
@@ -85,24 +85,24 @@ Design: the "Background jobs" section on the Customers page of the design canvas
 
 ### Kept out of these tables on purpose
 
-- **The Company Suits organization id.** It goes into the existing `OrganizationApplications` link, as manual linking does. A retry of the create step first asks Company Suits by our organization id, so no second company is made.
+- **The Everinn organization id.** It goes into the existing `OrganizationApplications` link, as manual linking does. A retry of the create step first asks Everinn by our organization id, so no second company is made.
 - **The invitation link.** It goes straight into the email outbox, because it works like a password.
 
 ## The first job: organization setup
 
-It starts when an organization is created with a plan that includes Suites. The billing part is saved first, in one transaction. Only the Company Suits part runs in the job.
+It starts when an organization is created with a plan that includes Everinn. The billing part is saved first, in one transaction. Only the Everinn part runs in the job.
 
 1. Organization, subscription and first invoice saved
-2. Create the company in Company Suits
+2. Create the company in Everinn
 3. Load the plan and its limits
-4. Invite the owner in Company Suits
-5. Email the owner the invitation link ("Company Suits is ready"; Company Suits sends no email of its own)
+4. Invite the owner in Everinn
+5. Email the owner the invitation link ("Everinn is ready"; Everinn sends no email of its own)
 
-- **Company Suits doesn't answer** (timeout, not reachable): the step retries by itself, with waits that grow between attempts.
-- **Company Suits refuses** (a 4xx with a message): the job stops as Needs attention and shows the message.
+- **Everinn doesn't answer** (timeout, not reachable): the step retries by itself, with waits that grow between attempts.
+- **Everinn refuses** (a 4xx with a message): the job stops as Needs attention and shows the message.
 - **Retry** starts again from the failed step. Finished steps are not repeated.
 
-The exact steps and their wording follow what Company Suits finally offers in `feature/billing-create-organization`.
+The exact steps and their wording follow what Everinn finally offers in `feature/billing-create-organization`.
 
 ## Where the code goes
 
@@ -122,7 +122,7 @@ Everything for this feature, events and job classes included, goes in a subfolde
 ## Order of work
 
 1. **Backend base:** the tables, the job service, the endpoints (list, one job, retry, remove), the SignalR hub, and the 7-day hiding.
-2. **The organization setup job and its steps**, tested against a fake Company Suits.
+2. **The organization setup job and its steps**, tested against a fake Everinn.
 3. **Front end:** the store, card, pill, Activity button and panel, and starting the job from Create organization.
 4. **Design first:** add "Started by …" to the panel rows before the front-end work.
 

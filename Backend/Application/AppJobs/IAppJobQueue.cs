@@ -4,5 +4,5 @@ namespace Billing.Application.AppJobs;
 public interface IAppJobQueue
 {
     /// <param name="startedByUserId">The admin who asked for it, saved as who linked the organization.</param>
-    void QueueSuitesSetup(Guid organizationId, Guid? startedByUserId);
+    void QueueEverinnSetup(Guid organizationId, Guid? startedByUserId);
 }

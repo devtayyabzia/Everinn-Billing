@@ -28,7 +28,7 @@ public class ChoosePlanFitTests
     [InlineData(12, 0, "Users: 12 in use, but this plan includes 10. Add at least 5 extra.")]
     [InlineData(12, 5, null)]
     [InlineData(16, 5, "Users: 16 in use, but this plan allows at most 15.")]
-    public async Task CheckingAPlan_ComparesItWithTheUsageInSuites(int users, int extraUsers, string? expected)
+    public async Task CheckingAPlan_ComparesItWithTheUsageInEverinn(int users, int extraUsers, string? expected)
     {
         var (admin, organizationId, planId) = await LinkedOrganizationAsync();
         SetUsers(organizationId, users);
@@ -66,7 +66,7 @@ public class ChoosePlanFitTests
     [Theory]
     [InlineData("choose-plan/fit-check")]
     [InlineData("choose-plan")]
-    public async Task WhenSuitesDoesNotAnswer_ThePlanCannotBeChosen(string path)
+    public async Task WhenEverinnDoesNotAnswer_ThePlanCannotBeChosen(string path)
     {
         var (admin, organizationId, planId) = await LinkedOrganizationAsync();
 
@@ -74,12 +74,12 @@ public class ChoosePlanFitTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.ToString();
-        Assert.Contains("Company Suits did not answer", body);
+        Assert.Contains("Everinn did not answer", body);
         await AssertNothingChangedAsync(organizationId);
     }
 
     [Fact]
-    public async Task AnOrganizationNotLinkedToSuites_IsNotChecked()
+    public async Task AnOrganizationNotLinkedToEverinn_IsNotChecked()
     {
         var (admin, organizationId, planId) = await LinkedOrganizationAsync(linked: false);
 
@@ -88,20 +88,20 @@ public class ChoosePlanFitTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    // Active on one Suits plan, with a second one to change to.
+    // Active on one Everinn plan, with a second one to change to.
     private async Task<(HttpClient Admin, Guid OrganizationId, Guid PlanId)> LinkedOrganizationAsync(bool linked = true)
     {
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory, linked);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory, linked);
         var admin = await _factory.CreateSystemAdminClientAsync();
-        return (admin, organizationId, await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin));
+        return (admin, organizationId, await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin));
     }
 
     private void SetUsers(Guid organizationId, int users)
-        => _factory.Suites.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = users, ["projects"] = 3, ["boards"] = 0 };
+        => _factory.Everinn.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = users, ["projects"] = 3, ["boards"] = 0 };
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient admin, Guid organizationId, string path, Guid planId, int extraUsers)
     {
-        object[] extras = extraUsers == 0 ? [] : [new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, quantity = extraUsers }];
+        object[] extras = extraUsers == 0 ? [] : [new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, quantity = extraUsers }];
         return admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/{path}", new { planId, extras, reason = "Wants a different plan" });
     }
 

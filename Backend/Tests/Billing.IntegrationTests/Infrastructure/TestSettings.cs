@@ -14,5 +14,5 @@ public static class TestSettings
 
     public const string AdminPortalUrl = "https://portal.tests.local";
 
-    public const string SuitesSigningSecret = "integration-tests-only-suites-secret";
+    public const string EverinnSigningSecret = "integration-tests-only-everinn-secret";
 }

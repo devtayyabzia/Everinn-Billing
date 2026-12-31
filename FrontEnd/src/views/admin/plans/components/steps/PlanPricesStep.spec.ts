@@ -8,7 +8,7 @@ import PlanPricesStep from './PlanPricesStep.vue'
 
 const module = (id: string, name: string) => ({ id, code: id, name, description: '', isMandatory: true, requiredModuleIds: [] })
 const catalog: CatalogApplication[] = [{
-  id: 'suites', code: 'suites', name: 'Suites',
+  id: 'everinn', code: 'everinn', name: 'Everinn',
   modules: [module('core', 'Core'), module('employees', 'Employee Management')],
   features: [
     { id: 'users', moduleId: 'core', code: 'users', name: 'Users', description: '', kind: 'Quota', unitLabel: 'users', isMandatory: true, isUsers: true },

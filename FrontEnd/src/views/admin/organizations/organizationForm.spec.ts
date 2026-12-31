@@ -7,8 +7,8 @@ function plan(overrides: Partial<PlanOption> = {}): PlanOption {
     id: 'business', name: 'Business', description: '', interval: 'Monthly', isPublic: true, isUnrestricted: false, trialDays: 0,
     seatBillingModel: 'SeatBundle', priceId: 'price', currency: 'PKR', amount: 9500, gatewayName: 'Cash', isCash: true,
     applications: [{
-      applicationId: 'suites',
-      name: 'Suites',
+      applicationId: 'everinn',
+      name: 'Everinn',
       features: [
         { applicationFeatureId: 'users', code: 'users', name: 'Users', kind: 'Quota', unitLabel: 'users', isUnlimited: false, quantity: 10, maxAdditionalQuantity: 20, additionalQuantityStep: 5, extraPackAmount: 800 },
         { applicationFeatureId: 'boards', code: 'boards', name: 'Boards', kind: 'Quota', unitLabel: '', isUnlimited: true, maxAdditionalQuantity: 0, additionalQuantityStep: 1 },

@@ -6,9 +6,9 @@ namespace Billing.UnitTests.Billing;
 
 public class PlanComparisonTests
 {
-    private static readonly Guid Suites = Applications.SuitesId;
+    private static readonly Guid Everinn = Applications.EverinnId;
     private static readonly Guid TimeLinks = Applications.TimeLinksId;
-    private static readonly Guid Users = ApplicationFeatures.SuitesUsersId;
+    private static readonly Guid Users = ApplicationFeatures.EverinnUsersId;
     private static readonly Guid Projects = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Export = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
@@ -21,10 +21,10 @@ public class PlanComparisonTests
         Currency currency = Currency.PKR,
         BillingInterval interval = BillingInterval.Monthly,
         params PlanApplicationTerms[] applications) =>
-        new(amount, currency, interval, applications.Length > 0 ? applications : [SuitesTerms()]);
+        new(amount, currency, interval, applications.Length > 0 ? applications : [EverinnTerms()]);
 
-    private static PlanApplicationTerms SuitesTerms(params PlanFeatureTerms[] features) =>
-        new(Suites, features.Length > 0 ? features : [UsersTerms, ProjectsTerms, ExportTerms]);
+    private static PlanApplicationTerms EverinnTerms(params PlanFeatureTerms[] features) =>
+        new(Everinn, features.Length > 0 ? features : [UsersTerms, ProjectsTerms, ExportTerms]);
 
     [Fact]
     public void IdenticalTerms_HaveNoDifferences()
@@ -51,7 +51,7 @@ public class PlanComparisonTests
             [
                 new PlanDifference(PlanDifferenceType.Currency, PlanDifferenceEffect.Neutral, null, null, "PKR", "AED"),
                 new PlanDifference(PlanDifferenceType.Price, PlanDifferenceEffect.Neutral, null, null, "5000", "20"),
-                new PlanDifference(PlanDifferenceType.ExtraPackAmount, PlanDifferenceEffect.Neutral, Suites, Users, "300", "300")
+                new PlanDifference(PlanDifferenceType.ExtraPackAmount, PlanDifferenceEffect.Neutral, Everinn, Users, "300", "300")
             ],
             differences);
     }
@@ -69,8 +69,8 @@ public class PlanComparisonTests
     {
         var timeLinks = new PlanApplicationTerms(TimeLinks, [new PlanFeatureTerms(ApplicationFeatures.TimeLinksUsersId, true, false, 5, 0, 1, null)]);
 
-        var added = PlanComparison.Compare(Terms(), Terms(applications: [SuitesTerms(), timeLinks]));
-        var removed = PlanComparison.Compare(Terms(applications: [SuitesTerms(), timeLinks]), Terms());
+        var added = PlanComparison.Compare(Terms(), Terms(applications: [EverinnTerms(), timeLinks]));
+        var removed = PlanComparison.Compare(Terms(applications: [EverinnTerms(), timeLinks]), Terms());
 
         Assert.Equal([new PlanDifference(PlanDifferenceType.ApplicationAdded, PlanDifferenceEffect.Better, TimeLinks, null, null, null)], added);
         Assert.Equal([new PlanDifference(PlanDifferenceType.ApplicationRemoved, PlanDifferenceEffect.Worse, TimeLinks, null, null, null)], removed);
@@ -81,13 +81,13 @@ public class PlanComparisonTests
     {
         var exportOff = ExportTerms with { IsEnabled = false };
 
-        var switchedOff = PlanComparison.Compare(Terms(), Terms(applications: SuitesTerms(UsersTerms, ProjectsTerms, exportOff)));
-        var missing = PlanComparison.Compare(Terms(), Terms(applications: SuitesTerms(UsersTerms, ProjectsTerms)));
-        var switchedOn = PlanComparison.Compare(Terms(applications: SuitesTerms(UsersTerms, ProjectsTerms, exportOff)), Terms());
-        var newlyIncluded = PlanComparison.Compare(Terms(applications: SuitesTerms(UsersTerms, ProjectsTerms)), Terms());
+        var switchedOff = PlanComparison.Compare(Terms(), Terms(applications: EverinnTerms(UsersTerms, ProjectsTerms, exportOff)));
+        var missing = PlanComparison.Compare(Terms(), Terms(applications: EverinnTerms(UsersTerms, ProjectsTerms)));
+        var switchedOn = PlanComparison.Compare(Terms(applications: EverinnTerms(UsersTerms, ProjectsTerms, exportOff)), Terms());
+        var newlyIncluded = PlanComparison.Compare(Terms(applications: EverinnTerms(UsersTerms, ProjectsTerms)), Terms());
 
-        var off = new PlanDifference(PlanDifferenceType.FeatureDisabled, PlanDifferenceEffect.Worse, Suites, Export, null, null);
-        var on = new PlanDifference(PlanDifferenceType.FeatureEnabled, PlanDifferenceEffect.Better, Suites, Export, null, null);
+        var off = new PlanDifference(PlanDifferenceType.FeatureDisabled, PlanDifferenceEffect.Worse, Everinn, Export, null, null);
+        var on = new PlanDifference(PlanDifferenceType.FeatureEnabled, PlanDifferenceEffect.Better, Everinn, Export, null, null);
         Assert.Equal([off], switchedOff);
         Assert.Equal([off], missing);
         Assert.Equal([on], switchedOn);
@@ -99,40 +99,40 @@ public class PlanComparisonTests
     [InlineData(15, PlanDifferenceEffect.Worse)]
     public void AQuantityChange_IsBetterWhenItGoesUp(int quantity, PlanDifferenceEffect effect)
     {
-        var next = Terms(applications: SuitesTerms(UsersTerms with { Quantity = quantity }, ProjectsTerms, ExportTerms));
+        var next = Terms(applications: EverinnTerms(UsersTerms with { Quantity = quantity }, ProjectsTerms, ExportTerms));
 
         var difference = Assert.Single(PlanComparison.Compare(Terms(), next));
 
-        Assert.Equal(new PlanDifference(PlanDifferenceType.Quantity, effect, Suites, Users, "20", quantity.ToString()), difference);
+        Assert.Equal(new PlanDifference(PlanDifferenceType.Quantity, effect, Everinn, Users, "20", quantity.ToString()), difference);
     }
 
     [Fact]
     public void Unlimited_ToLimited_IsWorse_AndBack_IsBetter()
     {
         var unlimitedProjects = ProjectsTerms with { IsUnlimited = true, Quantity = null };
-        var unlimited = Terms(applications: SuitesTerms(UsersTerms, unlimitedProjects, ExportTerms));
+        var unlimited = Terms(applications: EverinnTerms(UsersTerms, unlimitedProjects, ExportTerms));
 
         Assert.Equal(
-            [new PlanDifference(PlanDifferenceType.BecameLimited, PlanDifferenceEffect.Worse, Suites, Projects, "unlimited", "50")],
+            [new PlanDifference(PlanDifferenceType.BecameLimited, PlanDifferenceEffect.Worse, Everinn, Projects, "unlimited", "50")],
             PlanComparison.Compare(unlimited, Terms()));
         Assert.Equal(
-            [new PlanDifference(PlanDifferenceType.BecameUnlimited, PlanDifferenceEffect.Better, Suites, Projects, "50", "unlimited")],
+            [new PlanDifference(PlanDifferenceType.BecameUnlimited, PlanDifferenceEffect.Better, Everinn, Projects, "50", "unlimited")],
             PlanComparison.Compare(Terms(), unlimited));
     }
 
     [Fact]
     public void ExtrasChanges_AreReported()
     {
-        var next = Terms(applications: SuitesTerms(
+        var next = Terms(applications: EverinnTerms(
             UsersTerms with { MaxAdditionalQuantity = 5, AdditionalQuantityStep = 1, ExtraPackAmount = 350m },
             ProjectsTerms,
             ExportTerms));
 
         Assert.Equal(
             [
-                new PlanDifference(PlanDifferenceType.MaxAdditionalQuantity, PlanDifferenceEffect.Worse, Suites, Users, "10", "5"),
-                new PlanDifference(PlanDifferenceType.AdditionalQuantityStep, PlanDifferenceEffect.Neutral, Suites, Users, "5", "1"),
-                new PlanDifference(PlanDifferenceType.ExtraPackAmount, PlanDifferenceEffect.Worse, Suites, Users, "300", "350")
+                new PlanDifference(PlanDifferenceType.MaxAdditionalQuantity, PlanDifferenceEffect.Worse, Everinn, Users, "10", "5"),
+                new PlanDifference(PlanDifferenceType.AdditionalQuantityStep, PlanDifferenceEffect.Neutral, Everinn, Users, "5", "1"),
+                new PlanDifference(PlanDifferenceType.ExtraPackAmount, PlanDifferenceEffect.Worse, Everinn, Users, "300", "350")
             ],
             PlanComparison.Compare(Terms(), next));
     }
@@ -140,7 +140,7 @@ public class PlanComparisonTests
     [Fact]
     public void ACheaperExtraPrice_AndMoreExtras_AreBetter()
     {
-        var next = Terms(applications: SuitesTerms(UsersTerms with { MaxAdditionalQuantity = 20, ExtraPackAmount = 250m }, ProjectsTerms, ExportTerms));
+        var next = Terms(applications: EverinnTerms(UsersTerms with { MaxAdditionalQuantity = 20, ExtraPackAmount = 250m }, ProjectsTerms, ExportTerms));
 
         Assert.Equal(
             [PlanDifferenceEffect.Better, PlanDifferenceEffect.Better],
@@ -151,9 +151,9 @@ public class PlanComparisonTests
     public void SeveralChanges_AreAllReported_HeaderFirst_ThenApplications_ThenRemovedApplications()
     {
         var timeLinks = new PlanApplicationTerms(TimeLinks, [new PlanFeatureTerms(ApplicationFeatures.TimeLinksUsersId, true, false, 5, 0, 1, null)]);
-        var current = Terms(applications: [SuitesTerms(), timeLinks]);
+        var current = Terms(applications: [EverinnTerms(), timeLinks]);
         var next = Terms(6000m, interval: BillingInterval.Yearly,
-            applications: SuitesTerms(UsersTerms with { Quantity = 15 }, ProjectsTerms, ExportTerms with { IsEnabled = false }));
+            applications: EverinnTerms(UsersTerms with { Quantity = 15 }, ProjectsTerms, ExportTerms with { IsEnabled = false }));
 
         Assert.Equal(
             [
@@ -187,17 +187,17 @@ public class PlanComparisonTests
     {
         var users = new BillingPlanFeature
         {
-            Id = Guid.NewGuid(), ApplicationId = Suites, ApplicationFeatureId = Users, IsEnabled = true,
+            Id = Guid.NewGuid(), ApplicationId = Everinn, ApplicationFeatureId = Users, IsEnabled = true,
             Quantity = 20, MaxAdditionalQuantity = 10, AdditionalQuantityStep = 5
         };
         var projects = new BillingPlanFeature
         {
-            Id = Guid.NewGuid(), ApplicationId = Suites, ApplicationFeatureId = Projects, IsEnabled = true, IsUnlimited = true
+            Id = Guid.NewGuid(), ApplicationId = Everinn, ApplicationFeatureId = Projects, IsEnabled = true, IsUnlimited = true
         };
         var version = new BillingPlanVersion
         {
             Id = Guid.NewGuid(),
-            Applications = [new BillingPlanApplication { Id = Guid.NewGuid(), ApplicationId = Suites, Features = [users, projects] }]
+            Applications = [new BillingPlanApplication { Id = Guid.NewGuid(), ApplicationId = Everinn, Features = [users, projects] }]
         };
         var price = new BillingPlanPrice { Id = Guid.NewGuid(), Currency = Currency.PKR, Amount = 5000m };
         var extras = new List<BillingPlanPriceFeatureExtra>
@@ -234,7 +234,7 @@ public class PlanComparisonTests
                 Interval = BillingInterval.Monthly,
                 FeatureExtras = [new SubscriptionPlanPriceFeatureExtra { SubscriptionPlanFeatureId = usersCopy.Id, ExtraPackAmount = extras.Single().ExtraPackAmount }]
             },
-            PlanApplications = [new SubscriptionPlanApplication { ApplicationId = Suites, Features = features }]
+            PlanApplications = [new SubscriptionPlanApplication { ApplicationId = Everinn, Features = features }]
         };
     }
 }

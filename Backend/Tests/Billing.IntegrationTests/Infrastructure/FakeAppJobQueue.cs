@@ -6,7 +6,7 @@ namespace Billing.IntegrationTests.Infrastructure;
 /// <summary>Records what would be queued. Tests run the work themselves, so its result is known before they check it.</summary>
 public sealed class FakeAppJobQueue : IAppJobQueue
 {
-    public ConcurrentQueue<(Guid OrganizationId, Guid? StartedByUserId)> SuitesSetups { get; } = new();
+    public ConcurrentQueue<(Guid OrganizationId, Guid? StartedByUserId)> EverinnSetups { get; } = new();
 
-    public void QueueSuitesSetup(Guid organizationId, Guid? startedByUserId) => SuitesSetups.Enqueue((organizationId, startedByUserId));
+    public void QueueEverinnSetup(Guid organizationId, Guid? startedByUserId) => EverinnSetups.Enqueue((organizationId, startedByUserId));
 }

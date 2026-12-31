@@ -20,7 +20,7 @@ public class PlanFeatureApplicationTests
     [Fact]
     public async Task PlanFeature_OfTheSameApplication_IsSaved()
     {
-        var (planApplicationId, _) = await SeedTimeLinksPlanApplicationAndSuitesFeatureAsync();
+        var (planApplicationId, _) = await SeedTimeLinksPlanApplicationAndEverinnFeatureAsync();
         var timeLinksFeatureId = await SeedFeatureAsync(Applications.TimeLinksId);
 
         await SaveFeatureAsync(planApplicationId, Applications.TimeLinksId, timeLinksFeatureId);
@@ -33,12 +33,12 @@ public class PlanFeatureApplicationTests
     [Fact]
     public async Task PlanFeature_FromAnotherApplication_IsRefusedByTheDatabase()
     {
-        var (planApplicationId, suitesFeatureId) = await SeedTimeLinksPlanApplicationAndSuitesFeatureAsync();
+        var (planApplicationId, everinnFeatureId) = await SeedTimeLinksPlanApplicationAndEverinnFeatureAsync();
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            SaveFeatureAsync(planApplicationId, Applications.TimeLinksId, suitesFeatureId));
+            SaveFeatureAsync(planApplicationId, Applications.TimeLinksId, everinnFeatureId));
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            SaveFeatureAsync(planApplicationId, Applications.SuitesId, suitesFeatureId));
+            SaveFeatureAsync(planApplicationId, Applications.EverinnId, everinnFeatureId));
     }
 
     [Fact]
@@ -53,16 +53,16 @@ public class PlanFeatureApplicationTests
             .ToListAsync();
 
         Assert.Equal(
-            new[] { Applications.SuitesId, Applications.TimeLinksId, Applications.TeamLinksId }.Order(),
+            new[] { Applications.EverinnId, Applications.TimeLinksId, Applications.TeamLinksId }.Order(),
             applicationsWithUsers.Order());
     }
 
     [Fact]
     public async Task UsersFeature_WithMinimumAndExtrasInSteps_IsSaved()
     {
-        var planApplicationId = await SeedPlanApplicationAsync(Applications.SuitesId);
+        var planApplicationId = await SeedPlanApplicationAsync(Applications.EverinnId);
 
-        await SaveFeatureAsync(planApplicationId, Applications.SuitesId, ApplicationFeatures.SuitesUsersId, feature =>
+        await SaveFeatureAsync(planApplicationId, Applications.EverinnId, ApplicationFeatures.EverinnUsersId, feature =>
         {
             feature.Quantity = 10;
             feature.MaxAdditionalQuantity = 10;
@@ -76,7 +76,7 @@ public class PlanFeatureApplicationTests
     [InlineData(null, 5, false)]
     public async Task AnUnlimitedFeature_HasNoQuantityAndNoExtras(int? quantity, int maxAdditional, bool allowed)
     {
-        var (planApplicationId, _) = await SeedTimeLinksPlanApplicationAndSuitesFeatureAsync();
+        var (planApplicationId, _) = await SeedTimeLinksPlanApplicationAndEverinnFeatureAsync();
         var featureId = await SeedFeatureAsync(Applications.TimeLinksId);
 
         var save = () => SaveFeatureAsync(planApplicationId, Applications.TimeLinksId, featureId, feature =>
@@ -99,20 +99,20 @@ public class PlanFeatureApplicationTests
     [InlineData(-2, 1)]
     public async Task ExtrasThatAreNegativeOrNotAMultipleOfTheStep_AreRefusedByTheDatabase(int maxAdditional, int step)
     {
-        var planApplicationId = await SeedPlanApplicationAsync(Applications.SuitesId);
+        var planApplicationId = await SeedPlanApplicationAsync(Applications.EverinnId);
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            SaveFeatureAsync(planApplicationId, Applications.SuitesId, ApplicationFeatures.SuitesUsersId, feature =>
+            SaveFeatureAsync(planApplicationId, Applications.EverinnId, ApplicationFeatures.EverinnUsersId, feature =>
             {
                 feature.MaxAdditionalQuantity = maxAdditional;
                 feature.AdditionalQuantityStep = step;
             }));
     }
 
-    private async Task<(Guid PlanApplicationId, Guid SuitesFeatureId)> SeedTimeLinksPlanApplicationAndSuitesFeatureAsync()
+    private async Task<(Guid PlanApplicationId, Guid EverinnFeatureId)> SeedTimeLinksPlanApplicationAndEverinnFeatureAsync()
     {
-        var suitesFeatureId = await SeedFeatureAsync(Applications.SuitesId);
-        return (await SeedPlanApplicationAsync(Applications.TimeLinksId), suitesFeatureId);
+        var everinnFeatureId = await SeedFeatureAsync(Applications.EverinnId);
+        return (await SeedPlanApplicationAsync(Applications.TimeLinksId), everinnFeatureId);
     }
 
     private async Task<Guid> SeedPlanApplicationAsync(Guid applicationId)
@@ -149,7 +149,7 @@ public class PlanFeatureApplicationTests
         {
             Id = Guid.NewGuid(),
             ApplicationId = applicationId,
-            ModuleId = applicationId == Applications.SuitesId ? ApplicationModules.SuitesWorkManagementId : ApplicationModules.TimeLinksAppId,
+            ModuleId = applicationId == Applications.EverinnId ? ApplicationModules.EverinnWorkManagementId : ApplicationModules.TimeLinksAppId,
             Code = $"feature-{Guid.NewGuid():N}",
             Name = "Projects",
             Kind = FeatureKind.Quota

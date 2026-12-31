@@ -15,7 +15,7 @@ public static class RateLimitingService
     public const string TooManyRequestsMessage = "Too many attempts. Wait a minute and try again.";
 
     /// <summary>
-    /// Only endpoints marked with [EnableRateLimiting] are limited. The Polar webhook and the Company Suits calls are
+    /// Only endpoints marked with [EnableRateLimiting] are limited. The Polar webhook and the Everinn calls are
     /// not: they are signed, and refusing one could lose a payment or a sync.
     /// </summary>
     public static IServiceCollection AddRateLimiting(this IServiceCollection services, IConfiguration configuration)

@@ -50,7 +50,7 @@ public class SubscriptionSnapshotTests
     {
         var snapshot = await SeedSnapshotAsync();
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(NewApplication(snapshot.Subscription, Applications.SuitesId)));
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(NewApplication(snapshot.Subscription, Applications.EverinnId)));
     }
 
     [Fact]
@@ -59,18 +59,18 @@ public class SubscriptionSnapshotTests
         var snapshot = await SeedSnapshotAsync();
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            AddAsync(NewFeature(snapshot.SuitesApplication, ApplicationFeatures.SuitesUsersId, isEnabled: true)));
+            AddAsync(NewFeature(snapshot.EverinnApplication, ApplicationFeatures.EverinnUsersId, isEnabled: true)));
     }
 
     [Fact]
     public async Task AFeature_UnderAnotherApplication_IsRefused()
     {
         var subscription = await SeedSubscriptionAsync(_factory);
-        var suites = NewApplication(subscription, Applications.SuitesId);
-        await AddAsync(suites);
+        var everinn = NewApplication(subscription, Applications.EverinnId);
+        await AddAsync(everinn);
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            AddAsync(NewFeature(suites, ApplicationFeatures.TimeLinksUsersId, isEnabled: true)));
+            AddAsync(NewFeature(everinn, ApplicationFeatures.TimeLinksUsersId, isEnabled: true)));
     }
 
     [Theory]
@@ -88,9 +88,9 @@ public class SubscriptionSnapshotTests
     public async Task FeatureNumbers_FollowThePlanRules(bool isEnabled, int? quantity, int maxExtra, int step, bool isUnlimited, bool allowed)
     {
         var subscription = await SeedSubscriptionAsync(_factory);
-        var suites = NewApplication(subscription, Applications.SuitesId);
-        await AddAsync(suites);
-        var feature = NewFeature(suites, ApplicationFeatures.SuitesUsersId, isEnabled);
+        var everinn = NewApplication(subscription, Applications.EverinnId);
+        await AddAsync(everinn);
+        var feature = NewFeature(everinn, ApplicationFeatures.EverinnUsersId, isEnabled);
         feature.IsUnlimited = isUnlimited;
         feature.Quantity = quantity;
         feature.MaxAdditionalQuantity = maxExtra;
@@ -126,7 +126,7 @@ public class SubscriptionSnapshotTests
     public async Task ARow_OfAnotherOrganization_IsRefused()
     {
         var subscription = await SeedSubscriptionAsync(_factory);
-        var planApplication = NewApplication(subscription, Applications.SuitesId);
+        var planApplication = NewApplication(subscription, Applications.EverinnId);
         planApplication.TenantId = Guid.NewGuid();
 
         await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(planApplication));
@@ -137,7 +137,7 @@ public class SubscriptionSnapshotTests
     {
         var first = await SeedSnapshotAsync();
         var second = await SeedSnapshotAsync();
-        var extra = NewExtra(first.Price, second.SuitesUsers, 300m);
+        var extra = NewExtra(first.Price, second.EverinnUsers, 300m);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(extra));
     }
@@ -147,7 +147,7 @@ public class SubscriptionSnapshotTests
     {
         var snapshot = await SeedSnapshotAsync();
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(NewExtra(snapshot.Price, snapshot.SuitesUsers, 400m)));
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(NewExtra(snapshot.Price, snapshot.EverinnUsers, 400m)));
     }
 
     [Fact]
@@ -155,11 +155,11 @@ public class SubscriptionSnapshotTests
     {
         var subscription = await SeedSubscriptionAsync(_factory);
         var price = NewPrice(subscription, await RegionOfAsync(subscription));
-        var suites = NewApplication(subscription, Applications.SuitesId);
-        var users = NewFeature(suites, ApplicationFeatures.SuitesUsersId, isEnabled: true);
+        var everinn = NewApplication(subscription, Applications.EverinnId);
+        var users = NewFeature(everinn, ApplicationFeatures.EverinnUsersId, isEnabled: true);
         users.MaxAdditionalQuantity = 10;
-        suites.Features = [users];
-        await AddAsync(price, suites);
+        everinn.Features = [users];
+        await AddAsync(price, everinn);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(NewExtra(price, users, -1m)));
     }
@@ -172,7 +172,7 @@ public class SubscriptionSnapshotTests
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         context.SubscriptionPlanFeatures.Remove(
-            await context.SubscriptionPlanFeatures.IgnoreQueryFilters().SingleAsync(entity => entity.Id == snapshot.SuitesUsers.Id));
+            await context.SubscriptionPlanFeatures.IgnoreQueryFilters().SingleAsync(entity => entity.Id == snapshot.EverinnUsers.Id));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
     }
@@ -181,28 +181,28 @@ public class SubscriptionSnapshotTests
         TenantSubscription Subscription,
         Guid RegionId,
         SubscriptionPlanPrice Price,
-        SubscriptionPlanApplication SuitesApplication,
-        SubscriptionPlanFeature SuitesUsers);
+        SubscriptionPlanApplication EverinnApplication,
+        SubscriptionPlanFeature EverinnUsers);
 
     private async Task<Snapshot> SeedSnapshotAsync()
     {
         var subscription = await SeedSubscriptionAsync(_factory);
         var regionId = await RegionOfAsync(subscription);
         var price = NewPrice(subscription, regionId);
-        var suites = NewApplication(subscription, Applications.SuitesId);
-        var suitesUsers = NewFeature(suites, ApplicationFeatures.SuitesUsersId, isEnabled: true);
-        suitesUsers.Quantity = 20;
-        suitesUsers.MaxAdditionalQuantity = 10;
-        suitesUsers.AdditionalQuantityStep = 5;
-        suitesUsers.SeatBillingModel = SeatBillingModel.PerSeat;
-        suites.Features = [suitesUsers];
+        var everinn = NewApplication(subscription, Applications.EverinnId);
+        var everinnUsers = NewFeature(everinn, ApplicationFeatures.EverinnUsersId, isEnabled: true);
+        everinnUsers.Quantity = 20;
+        everinnUsers.MaxAdditionalQuantity = 10;
+        everinnUsers.AdditionalQuantityStep = 5;
+        everinnUsers.SeatBillingModel = SeatBillingModel.PerSeat;
+        everinn.Features = [everinnUsers];
         var timeLinks = NewApplication(subscription, Applications.TimeLinksId);
         timeLinks.SortOrder = 1;
         timeLinks.Features = [NewFeature(timeLinks, ApplicationFeatures.TimeLinksUsersId, isEnabled: false)];
-        price.FeatureExtras = [NewExtra(price, suitesUsers, 300m)];
+        price.FeatureExtras = [NewExtra(price, everinnUsers, 300m)];
 
-        await AddAsync(price, suites, timeLinks);
-        return new Snapshot(subscription, regionId, price, suites, suitesUsers);
+        await AddAsync(price, everinn, timeLinks);
+        return new Snapshot(subscription, regionId, price, everinn, everinnUsers);
     }
 
     private async Task<Guid> RegionOfAsync(TenantSubscription subscription)

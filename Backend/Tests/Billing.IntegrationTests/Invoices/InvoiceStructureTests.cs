@@ -25,7 +25,7 @@ public class InvoiceStructureTests
         invoice.Lines =
         [
             Line(subscription.TenantId, InvoiceLineType.Plan, 1, 5000m, 0),
-            Line(subscription.TenantId, InvoiceLineType.ExtraUnits, 5, 300m, 1, Applications.SuitesId, ApplicationFeatures.SuitesUsersId)
+            Line(subscription.TenantId, InvoiceLineType.ExtraUnits, 5, 300m, 1, Applications.EverinnId, ApplicationFeatures.EverinnUsersId)
         ];
         invoice.Total = 6500m;
 

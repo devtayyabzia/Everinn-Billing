@@ -6,8 +6,8 @@ using Billing.Core.Domain.Entities.Billing;
 
 namespace Billing.Application.Services;
 
-/// <summary>Answers Company Suits when it asks for an organization's subscription and limits.</summary>
-public class SuitesSubscriptionService
+/// <summary>Answers Everinn when it asks for an organization's subscription and limits.</summary>
+public class EverinnSubscriptionService
 {
     private const string DefaultUnavailableMessage = "This feature is temporarily unavailable.";
 
@@ -16,7 +16,7 @@ public class SuitesSubscriptionService
     private readonly IApplicationRepository _applications;
     private readonly TimeProvider _clock;
 
-    public SuitesSubscriptionService(
+    public EverinnSubscriptionService(
         IOrganizationRepository organizations, ISubscriptionRepository subscriptions, IApplicationRepository applications, TimeProvider clock)
     {
         _organizations = organizations;
@@ -25,42 +25,42 @@ public class SuitesSubscriptionService
         _clock = clock;
     }
 
-    /// <returns>Null when the Suits organization is not linked to billing, or has never had a subscription.</returns>
-    public async Task<SuitesSubscriptionDto?> GetSubscription(string suitesOrganizationId)
+    /// <returns>Null when the Everinn organization is not linked to billing, or has never had a subscription.</returns>
+    public async Task<EverinnSubscriptionDto?> GetSubscription(string everinnOrganizationId)
     {
         var organization = await _organizations.GetBySpec(new OrganizationSpecification
         {
-            SuitesOrganizationId = suitesOrganizationId,
+            EverinnOrganizationId = everinnOrganizationId,
             IgnoreQueryFilters = true,
             IncludeDetails = true
         });
         if (organization == null)
             return null;
 
-        var link = organization.Applications.Single(item => item.ApplicationId == Applications.SuitesId);
+        var link = organization.Applications.Single(item => item.ApplicationId == Applications.EverinnId);
         return await BuildAsync(organization.Id, link.IsActive);
     }
 
-    /// <summary>What Suits is sent when the organization is created there, before it is linked.</summary>
+    /// <summary>What Everinn is sent when the organization is created there, before it is linked.</summary>
     /// <returns>Null when the organization has never had a subscription.</returns>
-    public Task<SuitesSubscriptionDto?> GetSubscriptionForNewLink(Guid organizationId)
+    public Task<EverinnSubscriptionDto?> GetSubscriptionForNewLink(Guid organizationId)
         => BuildAsync(organizationId, linkIsActive: true);
 
     #region Private helpers
 
-    private async Task<SuitesSubscriptionDto?> BuildAsync(Guid organizationId, bool linkIsActive)
+    private async Task<EverinnSubscriptionDto?> BuildAsync(Guid organizationId, bool linkIsActive)
     {
-        // A cancelled subscription is never current, but Suits still has to be told about it.
+        // A cancelled subscription is never current, but Everinn still has to be told about it.
         var subscription = await ReadSubscription(organizationId, isCurrent: true) ?? await ReadSubscription(organizationId, isCurrent: null);
         if (subscription == null)
             return null;
 
-        var suites = (await _applications.GetListBySpec(new ApplicationSpecification { Ids = [Applications.SuitesId], IncludeFeatures = true })).Single();
-        var planApplication = subscription.PlanApplications.SingleOrDefault(application => application.ApplicationId == Applications.SuitesId);
-        var mayUseSuites = planApplication != null && suites.IsActive && linkIsActive;
+        var everinn = (await _applications.GetListBySpec(new ApplicationSpecification { Ids = [Applications.EverinnId], IncludeFeatures = true })).Single();
+        var planApplication = subscription.PlanApplications.SingleOrDefault(application => application.ApplicationId == Applications.EverinnId);
+        var mayUseEverinn = planApplication != null && everinn.IsActive && linkIsActive;
         var now = _clock.GetUtcNow().UtcDateTime;
 
-        return new SuitesSubscriptionDto
+        return new EverinnSubscriptionDto
         {
             OrganizationId = organizationId,
             SubscriptionId = subscription.Id,
@@ -68,11 +68,11 @@ public class SuitesSubscriptionService
             Status = subscription.Status,
             PeriodStart = subscription.CurrentPeriodStart,
             PeriodEnd = subscription.CurrentPeriodEnd,
-            Features = suites.Features
+            Features = everinn.Features
                 .OrderBy(feature => feature.SortOrder)
-                .Select(feature => mayUseSuites
-                    ? ToFeature(feature, subscription, planApplication!, suites.Features, now)
-                    : new SuitesFeatureDto { Code = feature.Code })
+                .Select(feature => mayUseEverinn
+                    ? ToFeature(feature, subscription, planApplication!, everinn.Features, now)
+                    : new EverinnFeatureDto { Code = feature.Code })
                 .ToList()
         };
     }
@@ -87,18 +87,18 @@ public class SuitesSubscriptionService
             IncludePlanCopy = true
         });
 
-    private static SuitesFeatureDto ToFeature(
+    private static EverinnFeatureDto ToFeature(
         ApplicationFeature feature, TenantSubscription subscription, SubscriptionPlanApplication planApplication,
         IReadOnlyCollection<ApplicationFeature> allFeatures, DateTime now)
     {
         var isCounted = feature.Kind == FeatureKind.Quota;
         // An unrestricted plan has everything on and unlimited whatever its copy says, even a feature disabled for everyone.
         if (subscription.BillingPlanVersion.Plan.IsUnrestricted)
-            return new SuitesFeatureDto { Code = feature.Code, IsEnabled = true, IsUnlimited = isCounted };
+            return new EverinnFeatureDto { Code = feature.Code, IsEnabled = true, IsUnlimited = isCounted };
 
         var planFeature = planApplication.Features.SingleOrDefault(item => item.ApplicationFeatureId == feature.Id);
         if (planFeature is not { IsEnabled: true })
-            return new SuitesFeatureDto { Code = feature.Code };
+            return new EverinnFeatureDto { Code = feature.Code };
 
         var parent = allFeatures.SingleOrDefault(item => item.Id == feature.ParentFeatureId);
         var disabled = feature.IsDisabledAt(now) ? feature : parent?.IsDisabledAt(now) == true ? parent : null;
@@ -106,7 +106,7 @@ public class SuitesSubscriptionService
             .Where(extra => extra.ApplicationFeatureId == feature.Id && extra.Status == FeatureAdjustmentStatus.Active)
             .Sum(extra => extra.Quantity);
 
-        return new SuitesFeatureDto
+        return new EverinnFeatureDto
         {
             Code = feature.Code,
             IsEnabled = true,

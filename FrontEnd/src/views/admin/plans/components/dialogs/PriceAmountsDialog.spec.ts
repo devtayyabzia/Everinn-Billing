@@ -9,11 +9,11 @@ vi.mock('@/services/plans', () => ({ changePlanPrice, addPlanPrice }))
 const price: PlanPrice = {
   id: 'p1', regionId: 'us', regionName: 'Global', gatewayId: 'cash', gatewayName: 'Cash', currency: 'USD', amount: 60, isActive: true,
   createdAt: '2026-12-01T00:00:00Z', isReplaced: false, modules: [{ moduleId: 'core', name: 'Core', amount: 0 }, { moduleId: 'work', name: 'Work', amount: 60 }],
-  extras: [{ applicationFeatureId: 'users', applicationName: 'Suites', featureName: 'Users', amount: 10 }],
+  extras: [{ applicationFeatureId: 'users', applicationName: 'Everinn', featureName: 'Users', amount: 10 }],
 }
 const info: PlanPrices = {
   planId: 'plan', status: 'Published', isActive: true, rowVersion: 3, prices: [price], regions: [],
-  extraFeatures: [{ applicationFeatureId: 'users', applicationName: 'Suites', featureName: 'Users', additionalQuantityStep: 1, maxAdditionalQuantity: 5 }],
+  extraFeatures: [{ applicationFeatureId: 'users', applicationName: 'Everinn', featureName: 'Users', additionalQuantityStep: 1, maxAdditionalQuantity: 5 }],
 }
 
 async function render() {

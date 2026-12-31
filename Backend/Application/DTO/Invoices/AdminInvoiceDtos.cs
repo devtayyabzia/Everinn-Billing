@@ -94,7 +94,7 @@ public sealed class RecordPaymentOptionsDto
     public DateOnly PeriodStart { get; set; }
     public DateOnly PeriodLastDay { get; set; }
     public bool EndsTrial { get; set; }
-    /// <summary>Such as "5 extra Suite users"; empty when the invoice has no extras.</summary>
+    /// <summary>Such as "5 extra Everinn users"; empty when the invoice has no extras.</summary>
     public string Extras { get; set; } = string.Empty;
     public string OwnerName { get; set; } = string.Empty;
 }

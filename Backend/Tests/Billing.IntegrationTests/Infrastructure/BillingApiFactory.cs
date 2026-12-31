@@ -39,7 +39,7 @@ public sealed class BillingApiFactory : WebApplicationFactory<Program>, IAsyncLi
     public MailpitClient Mailpit { get; private set; } = null!;
 
     public FakePolarClient Polar { get; } = new();
-    public FakeSuitesClient Suites { get; } = new();
+    public FakeEverinnClient Everinn { get; } = new();
     public FakeAppJobQueue Jobs { get; } = new();
 
     public string MailpitHost => _mailpit.Hostname;
@@ -73,8 +73,8 @@ public sealed class BillingApiFactory : WebApplicationFactory<Program>, IAsyncLi
             ["RateLimiting:SignInPerMinute"] = "100000",
             ["RateLimiting:PublicPaymentPerMinute"] = "100000",
             ["AdminPortal:Url"] = TestSettings.AdminPortalUrl,
-            ["Products:Suites:BaseUrl"] = "http://suites.test",
-            ["Products:Suites:SigningSecret"] = TestSettings.SuitesSigningSecret,
+            ["Products:Suites:BaseUrl"] = "http://everinn.test",
+            ["Products:Suites:SigningSecret"] = TestSettings.EverinnSigningSecret,
             ["FileStorage:Type"] = "LocalStorage",
             ["FileStorage:LocalStorage:UploadPath"] = _uploadPath
         }));
@@ -82,7 +82,7 @@ public sealed class BillingApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IPolarClient>(Polar);
-            services.AddSingleton<ISuitesClient>(Suites);
+            services.AddSingleton<IEverinnClient>(Everinn);
             services.AddSingleton<IAppJobQueue>(Jobs);
         });
     }

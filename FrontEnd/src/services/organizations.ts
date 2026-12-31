@@ -124,7 +124,7 @@ export interface OrganizationApplication {
   applicationId: string
   name: string
   inPlan: boolean
-  /** Only Company Suits can be linked for now. */
+  /** Only Everinn can be linked for now. */
   canLink: boolean
   /** The organization's id in the application; empty until it is linked. */
   externalOrganizationId?: string | null
@@ -441,7 +441,7 @@ export interface UnusedAmountPreview {
   lines: UnusedAmountLine[]
 }
 
-/** POST /api/admin/organizations/{id}/choose-plan/fit-check: what the organization uses that does not fit in this plan and extras; empty when it fits. Fails when Company Suits does not answer. Needs `create_organizations`. */
+/** POST /api/admin/organizations/{id}/choose-plan/fit-check: what the organization uses that does not fit in this plan and extras; empty when it fits. Fails when Everinn does not answer. Needs `create_organizations`. */
 export function checkPlanFit(id: string, request: { planId: string, extras: { applicationFeatureId: string, quantity: number }[] }) {
   return api.post<FitCheckResult>(`${organization(id)}/choose-plan/fit-check`, request)
 }
@@ -488,7 +488,7 @@ export interface ExtrasOptions {
   periodLastDay?: string | null
   daysLeft: number
   periodDays: number
-  /** False when Company Suits was asked for its usage and did not answer. */
+  /** False when Everinn was asked for its usage and did not answer. */
   usageAvailable: boolean
   features: ExtrasOptionFeature[]
 }
@@ -514,7 +514,7 @@ export function buyExtras(id: string, extras: { applicationFeatureId: string, qu
   return api.post<BuyExtrasResult>(`${organization(id)}/extras`, { extras })
 }
 
-export interface SuitesOrganization {
+export interface EverinnOrganization {
   id: string
   name: string
   slug: string
@@ -527,14 +527,14 @@ export interface SuitesOrganization {
   linkedOrganizationName?: string | null
 }
 
-export interface SuitesOrganizationList {
-  items: SuitesOrganization[]
+export interface EverinnOrganizationList {
+  items: EverinnOrganization[]
   totalItems: number
   pageNumber: number
   pageSize: number
 }
 
-export interface SuitesFeatureUsage {
+export interface EverinnFeatureUsage {
   applicationFeatureId: string
   name: string
   used: number
@@ -547,36 +547,36 @@ export interface SuitesFeatureUsage {
   fits: boolean
 }
 
-export interface SuitesUsage {
-  /** The subscription that would be sent to Company Suits. */
+export interface EverinnUsage {
+  /** The subscription that would be sent to Everinn. */
   status?: SubscriptionStatus | null
   canLink: boolean
   /** Why it can't be linked; empty when it can. */
   problems: string[]
-  features: SuitesFeatureUsage[]
+  features: EverinnFeatureUsage[]
 }
 
-export interface SuitesSyncResult {
+export interface EverinnSyncResult {
   synced: boolean
   syncedAt?: string | null
 }
 
-/** GET /api/admin/organizations/{id}/suites/organizations: organizations in Company Suits, each marked with the billing organization it is linked to. Needs `create_organizations`. */
-export function listSuitesOrganizations(id: string, query: { search?: string, pageNumber?: number, pageSize?: number }) {
-  return api.get<SuitesOrganizationList>(`${organization(id)}/suites/organizations`, { params: query })
+/** GET /api/admin/organizations/{id}/everinn/organizations: organizations in Everinn, each marked with the billing organization it is linked to. Needs `create_organizations`. */
+export function listEverinnOrganizations(id: string, query: { search?: string, pageNumber?: number, pageSize?: number }) {
+  return api.get<EverinnOrganizationList>(`${organization(id)}/everinn/organizations`, { params: query })
 }
 
-/** GET /api/admin/organizations/{id}/suites/usage: a Company Suits organization's usage of every feature against this organization's plan; without suitesOrganizationId, the linked one. Needs `create_organizations`. */
-export function getSuitesUsage(id: string, suitesOrganizationId?: string) {
-  return api.get<SuitesUsage>(`${organization(id)}/suites/usage`, { params: suitesOrganizationId ? { suitesOrganizationId } : {} })
+/** GET /api/admin/organizations/{id}/everinn/usage: an Everinn organization's usage of every feature against this organization's plan; without everinnOrganizationId, the linked one. Needs `create_organizations`. */
+export function getEverinnUsage(id: string, everinnOrganizationId?: string) {
+  return api.get<EverinnUsage>(`${organization(id)}/everinn/usage`, { params: everinnOrganizationId ? { everinnOrganizationId } : {} })
 }
 
-/** POST /api/admin/organizations/{id}/suites/link: links the organization, then asks Company Suits to read its subscription. The link stays when that fails (synced false). Needs `create_organizations`. */
-export function linkSuites(id: string, suitesOrganizationId: string) {
-  return api.post<SuitesSyncResult>(`${organization(id)}/suites/link`, { suitesOrganizationId })
+/** POST /api/admin/organizations/{id}/everinn/link: links the organization, then asks Everinn to read its subscription. The link stays when that fails (synced false). Needs `create_organizations`. */
+export function linkEverinn(id: string, everinnOrganizationId: string) {
+  return api.post<EverinnSyncResult>(`${organization(id)}/everinn/link`, { everinnOrganizationId })
 }
 
-/** POST /api/admin/organizations/{id}/suites/sync: asks Company Suits to read the subscription again. Needs `create_organizations`. */
-export function syncSuites(id: string) {
-  return api.post<SuitesSyncResult>(`${organization(id)}/suites/sync`, {})
+/** POST /api/admin/organizations/{id}/everinn/sync: asks Everinn to read the subscription again. Needs `create_organizations`. */
+export function syncEverinn(id: string) {
+  return api.post<EverinnSyncResult>(`${organization(id)}/everinn/sync`, {})
 }

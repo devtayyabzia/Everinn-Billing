@@ -9,14 +9,14 @@ namespace Billing.UnitTests.Helpers;
 // The plan includes 10 users and sells up to 20 more in packs of 5. It includes 3 projects and sells no more.
 public class UsageExtrasTests
 {
-    private static readonly ProductApplication Suites = new()
+    private static readonly ProductApplication Everinn = new()
     {
-        Id = Applications.SuitesId,
-        Name = "Suites",
+        Id = Applications.EverinnId,
+        Name = "Everinn",
         Features =
         [
-            new ApplicationFeature { Id = ApplicationFeatures.SuitesUsersId, Code = "users", Name = "Users" },
-            new ApplicationFeature { Id = ApplicationFeatures.SuitesProjectsId, Code = "projects", Name = "Projects" }
+            new ApplicationFeature { Id = ApplicationFeatures.EverinnUsersId, Code = "users", Name = "Users" },
+            new ApplicationFeature { Id = ApplicationFeatures.EverinnProjectsId, Code = "projects", Name = "Projects" }
         ]
     };
 
@@ -47,15 +47,15 @@ public class UsageExtrasTests
         features[0].Quantity = null;
         features[1].IsEnabled = false;
 
-        Assert.Empty(UsageExtras.FindProblems(plan, Suites, Usage(users: 500, projects: 500), []));
+        Assert.Empty(UsageExtras.FindProblems(plan, Everinn, Usage(users: 500, projects: 500), []));
     }
 
     private static List<string> FindProblems(int users, int projects, int extraUsers)
     {
         var extras = new List<OrganizationExtraRequest>();
         if (extraUsers > 0)
-            extras.Add(new OrganizationExtraRequest { ApplicationFeatureId = ApplicationFeatures.SuitesUsersId, Quantity = extraUsers });
-        return UsageExtras.FindProblems(Plan(), Suites, Usage(users, projects), extras);
+            extras.Add(new OrganizationExtraRequest { ApplicationFeatureId = ApplicationFeatures.EverinnUsersId, Quantity = extraUsers });
+        return UsageExtras.FindProblems(Plan(), Everinn, Usage(users, projects), extras);
     }
 
     private static Dictionary<string, int> Usage(int users, int projects) => new() { ["users"] = users, ["projects"] = projects };
@@ -66,11 +66,11 @@ public class UsageExtrasTests
         [
             new BillingPlanApplication
             {
-                ApplicationId = Applications.SuitesId,
+                ApplicationId = Applications.EverinnId,
                 Features =
                 [
-                    new BillingPlanFeature { ApplicationFeatureId = ApplicationFeatures.SuitesUsersId, IsEnabled = true, Quantity = 10, MaxAdditionalQuantity = 20, AdditionalQuantityStep = 5 },
-                    new BillingPlanFeature { ApplicationFeatureId = ApplicationFeatures.SuitesProjectsId, IsEnabled = true, Quantity = 3, MaxAdditionalQuantity = 0, AdditionalQuantityStep = 1 }
+                    new BillingPlanFeature { ApplicationFeatureId = ApplicationFeatures.EverinnUsersId, IsEnabled = true, Quantity = 10, MaxAdditionalQuantity = 20, AdditionalQuantityStep = 5 },
+                    new BillingPlanFeature { ApplicationFeatureId = ApplicationFeatures.EverinnProjectsId, IsEnabled = true, Quantity = 3, MaxAdditionalQuantity = 0, AdditionalQuantityStep = 1 }
                 ]
             }
         ]

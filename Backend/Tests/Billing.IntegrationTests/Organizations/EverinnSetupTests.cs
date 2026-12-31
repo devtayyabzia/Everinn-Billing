@@ -12,77 +12,77 @@ using static Billing.IntegrationTests.Organizations.CreateOrganizationTests;
 
 namespace Billing.IntegrationTests.Organizations;
 
-// The Suites plan includes 10 users (up to 5 more in one pack) and 3 projects.
+// The Everinn plan includes 10 users (up to 5 more in one pack) and 3 projects.
 [Collection(ApiCollection.Name)]
-public class SuitesSetupTests
+public class EverinnSetupTests
 {
     private readonly BillingApiFactory _factory;
 
-    public SuitesSetupTests(BillingApiFactory factory)
+    public EverinnSetupTests(BillingApiFactory factory)
     {
         _factory = factory;
     }
 
     [Fact]
-    public async Task Creating_WithASuitesPlan_QueuesTheSetup_ForTheAdminWhoCreatedIt()
+    public async Task Creating_WithAEverinnPlan_QueuesTheSetup_ForTheAdminWhoCreatedIt()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
 
         var organizationId = await CreateAsync(admin, planId, NewEmail());
 
-        var queued = Assert.Single(_factory.Jobs.SuitesSetups, item => item.OrganizationId == organizationId);
+        var queued = Assert.Single(_factory.Jobs.EverinnSetups, item => item.OrganizationId == organizationId);
         Assert.Equal(await AdminIdAsync(), queued.StartedByUserId);
         Assert.Null(await ReadLinkAsync(organizationId));
     }
 
     [Fact]
-    public async Task Creating_WithAPlanWithoutSuites_QueuesNothing()
+    public async Task Creating_WithAPlanWithoutEverinn_QueuesNothing()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
         var planId = await PublishedPlanAsync(_factory, admin);
 
         var organizationId = await CreateAsync(admin, planId, NewEmail());
 
-        Assert.DoesNotContain(_factory.Jobs.SuitesSetups, item => item.OrganizationId == organizationId);
+        Assert.DoesNotContain(_factory.Jobs.EverinnSetups, item => item.OrganizationId == organizationId);
     }
 
     [Fact]
-    public async Task Creating_WhenTheOwnerIsASuitesAdmin_IsRefusedOnTheEmailField_AndSavesNothing()
+    public async Task Creating_WhenTheOwnerIsAEverinnAdmin_IsRefusedOnTheEmailField_AndSavesNothing()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var email = NewEmail();
-        _factory.Suites.AdminEmails.Add(email);
+        _factory.Everinn.AdminEmails.Add(email);
 
         using var response = await admin.PostAsJsonAsync("/api/admin/organizations", Request(planId, $"Admin {UniqueWord()}", email));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var error = Assert.Single(await ErrorsAsync(response));
         Assert.Equal("Owner.Email", error.GetProperty("key").GetString());
-        Assert.Equal("This email belongs to a Company Suits admin. Use another email for the owner.", error.GetProperty("message").GetString());
+        Assert.Equal("This email belongs to an Everinn admin. Use another email for the owner.", error.GetProperty("message").GetString());
         using var scope = _factory.Services.CreateScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.IgnoreQueryFilters().AnyAsync(user => user.Email == email));
     }
 
     [Fact]
-    public async Task Creating_WhenSuitesDoesNotAnswer_StillCreatesTheOrganization_AndQueuesTheSetup()
+    public async Task Creating_WhenEverinnDoesNotAnswer_StillCreatesTheOrganization_AndQueuesTheSetup()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var email = NewEmail();
-        _factory.Suites.UnreachableEmails.Add(email);
+        _factory.Everinn.UnreachableEmails.Add(email);
 
         var organizationId = await CreateAsync(admin, planId, email);
 
-        Assert.Contains(_factory.Jobs.SuitesSetups, item => item.OrganizationId == organizationId);
+        Assert.Contains(_factory.Jobs.EverinnSetups, item => item.OrganizationId == organizationId);
     }
 
     [Fact]
-    public async Task SetUp_CreatesTheOrganizationInSuites_WithItsSubscription_AndSavesTheLink()
+    public async Task SetUp_CreatesTheOrganizationInEverinn_WithItsSubscription_AndSavesTheLink()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var email = NewEmail();
         var name = $"Setup {UniqueWord()}";
         var organizationId = await CreateAsync(admin, planId, email, name);
@@ -90,7 +90,7 @@ public class SuitesSetupTests
 
         await SetUpAsync(organizationId, adminId);
 
-        var (request, suitesId) = Assert.Single(_factory.Suites.Created, item => item.Request.BillingOrganizationId == organizationId);
+        var (request, everinnId) = Assert.Single(_factory.Everinn.Created, item => item.Request.BillingOrganizationId == organizationId);
         Assert.Equal(name, request.Name);
         Assert.Equal(await SlugAsync(organizationId), request.Slug);
         Assert.Equal(CreateOrganizationTests.Country, request.CountryCode);
@@ -102,25 +102,25 @@ public class SuitesSetupTests
 
         var link = await ReadLinkAsync(organizationId);
         Assert.NotNull(link);
-        Assert.Equal(suitesId, link.ExternalOrganizationId);
+        Assert.Equal(everinnId, link.ExternalOrganizationId);
         Assert.Equal(adminId, link.LinkedBy);
         Assert.NotNull(link.SyncedAt);
         Assert.True(link.IsActive);
     }
 
     [Fact]
-    public async Task SetUp_WhenTheSlugIsTakenInSuites_UsesTheNextFreeNumber()
+    public async Task SetUp_WhenTheSlugIsTakenInEverinn_UsesTheNextFreeNumber()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var organizationId = await CreateAsync(admin, planId, NewEmail());
         var slug = await SlugAsync(organizationId);
-        _factory.Suites.TakenSlugs.Add(slug);
-        _factory.Suites.TakenSlugs.Add($"{slug}-2");
+        _factory.Everinn.TakenSlugs.Add(slug);
+        _factory.Everinn.TakenSlugs.Add($"{slug}-2");
 
         await SetUpAsync(organizationId, null);
 
-        var (request, _) = Assert.Single(_factory.Suites.Created, item => item.Request.BillingOrganizationId == organizationId);
+        var (request, _) = Assert.Single(_factory.Everinn.Created, item => item.Request.BillingOrganizationId == organizationId);
         Assert.Equal($"{slug}-3", request.Slug);
         Assert.Equal(slug, await SlugAsync(organizationId));
     }
@@ -129,25 +129,25 @@ public class SuitesSetupTests
     public async Task SetUp_RunTwice_CreatesAndLinksOnce()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var organizationId = await CreateAsync(admin, planId, NewEmail());
 
         await SetUpAsync(organizationId, null);
         await SetUpAsync(organizationId, null);
 
-        Assert.Single(_factory.Suites.Created, item => item.Request.BillingOrganizationId == organizationId);
+        Assert.Single(_factory.Everinn.Created, item => item.Request.BillingOrganizationId == organizationId);
         using var scope = _factory.Services.CreateScope();
         Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AppDbContext>().OrganizationApplications
-            .CountAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.SuitesId));
+            .CountAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.EverinnId));
     }
 
     [Fact]
-    public async Task SetUp_WhenSuitesDoesNotAnswer_Fails_AndSavesNoLink()
+    public async Task SetUp_WhenEverinnDoesNotAnswer_Fails_AndSavesNoLink()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var organizationId = await CreateAsync(admin, planId, NewEmail());
-        _factory.Suites.Unreachable.Add(organizationId);
+        _factory.Everinn.Unreachable.Add(organizationId);
 
         await Assert.ThrowsAsync<HttpRequestException>(() => SetUpAsync(organizationId, null));
 
@@ -158,42 +158,42 @@ public class SuitesSetupTests
     public async Task SetUpAgain_QueuesTheSetup()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var planId = await SuitesUsageRenewalTests.SuitesPlanAsync(_factory, admin);
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
         var organizationId = await CreateAsync(admin, planId, NewEmail());
 
-        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/suites/setup", null);
+        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/everinn/setup", null);
 
         response.EnsureSuccessStatusCode();
-        Assert.Equal(2, _factory.Jobs.SuitesSetups.Count(item => item.OrganizationId == organizationId));
+        Assert.Equal(2, _factory.Jobs.EverinnSetups.Count(item => item.OrganizationId == organizationId));
     }
 
     [Fact]
     public async Task SetUpAgain_WhenAlreadyLinked_IsRefused()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
-        var organizationId = await SuitesUsageRenewalTests.DueOrganizationAsync(_factory);
-        var queuedBefore = _factory.Jobs.SuitesSetups.Count(item => item.OrganizationId == organizationId);
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        var queuedBefore = _factory.Jobs.EverinnSetups.Count(item => item.OrganizationId == organizationId);
 
-        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/suites/setup", null);
+        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/everinn/setup", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Suites Co is already linked to Company Suits.", Assert.Single(await ErrorsAsync(response)).GetProperty("message").GetString());
-        Assert.Equal(queuedBefore, _factory.Jobs.SuitesSetups.Count(item => item.OrganizationId == organizationId));
+        Assert.Equal("Everinn Co is already linked to Everinn.", Assert.Single(await ErrorsAsync(response)).GetProperty("message").GetString());
+        Assert.Equal(queuedBefore, _factory.Jobs.EverinnSetups.Count(item => item.OrganizationId == organizationId));
     }
 
     [Fact]
-    public async Task SetUpAgain_WhenThePlanHasNoSuites_IsRefused()
+    public async Task SetUpAgain_WhenThePlanHasNoEverinn_IsRefused()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
         var planId = await PublishedPlanAsync(_factory, admin);
-        var name = $"NoSuites {UniqueWord()}";
+        var name = $"NoEverinn {UniqueWord()}";
         var organizationId = await CreateAsync(admin, planId, NewEmail(), name);
 
-        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/suites/setup", null);
+        using var response = await admin.PostAsync($"/api/admin/organizations/{organizationId}/everinn/setup", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal($"{name}'s plan does not include Company Suits.", Assert.Single(await ErrorsAsync(response)).GetProperty("message").GetString());
-        Assert.DoesNotContain(_factory.Jobs.SuitesSetups, item => item.OrganizationId == organizationId);
+        Assert.Equal($"{name}'s plan does not include Everinn.", Assert.Single(await ErrorsAsync(response)).GetProperty("message").GetString());
+        Assert.DoesNotContain(_factory.Jobs.EverinnSetups, item => item.OrganizationId == organizationId);
     }
 
     #region Private helpers
@@ -210,7 +210,7 @@ public class SuitesSetupTests
     private async Task SetUpAsync(Guid organizationId, Guid? startedByUserId)
     {
         using var scope = _factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<SuitesSetupService>().SetUpAsync(organizationId, startedByUserId);
+        await scope.ServiceProvider.GetRequiredService<EverinnSetupService>().SetUpAsync(organizationId, startedByUserId);
     }
 
     private async Task<Guid> AdminIdAsync()
@@ -231,7 +231,7 @@ public class SuitesSetupTests
     {
         using var scope = _factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OrganizationApplications.AsNoTracking()
-            .SingleOrDefaultAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.SuitesId);
+            .SingleOrDefaultAsync(link => link.OrganizationId == organizationId && link.ApplicationId == Applications.EverinnId);
     }
 
     #endregion

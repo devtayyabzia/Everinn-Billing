@@ -12,6 +12,6 @@ public class HangfireAppJobQueue : IAppJobQueue
         _jobs = jobs;
     }
 
-    public void QueueSuitesSetup(Guid organizationId, Guid? startedByUserId)
+    public void QueueEverinnSetup(Guid organizationId, Guid? startedByUserId)
         => _jobs.Enqueue<SuitesSetupJob>(job => job.Run(organizationId, startedByUserId, CancellationToken.None));
 }

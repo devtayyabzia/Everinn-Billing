@@ -13,7 +13,7 @@ function feature(overrides: Partial<ApplicationFeature> = {}): ApplicationFeatur
 }
 
 function mountDialog(value: ApplicationFeature) {
-  return mount(DisableFeatureDialog, { props: { applicationId: 'suites', applicationName: 'Suites', feature: value }, attachTo: document.body })
+  return mount(DisableFeatureDialog, { props: { applicationId: 'everinn', applicationName: 'Everinn', feature: value }, attachTo: document.body })
 }
 
 const body = () => document.body
@@ -60,7 +60,7 @@ describe('DisableFeatureDialog', () => {
   })
 
   it('sends the reason, message and end time', async () => {
-    disableFeature.mockResolvedValue({ id: 'suites', features: [] })
+    disableFeature.mockResolvedValue({ id: 'everinn', features: [] })
     const view = mountDialog(feature())
     await flushPromises()
     el<HTMLInputElement>('[data-test="reason-Maintenance"]').click()
@@ -71,7 +71,7 @@ describe('DisableFeatureDialog', () => {
 
     await save()
 
-    expect(disableFeature).toHaveBeenCalledWith('suites', 'export', {
+    expect(disableFeature).toHaveBeenCalledWith('everinn', 'export', {
       reason: 'Maintenance',
       message: 'Back by 18:00.',
       until: new Date('2099-01-02T18:00').toISOString(),
@@ -93,9 +93,9 @@ describe('DisableFeatureDialog', () => {
     expect(body().querySelector('[data-test="disable-until"]')).toBeNull()
     expect(body().querySelector('[data-test="deprecated-no-end"]')).not.toBeNull()
 
-    disableFeature.mockResolvedValue({ id: 'suites', features: [] })
+    disableFeature.mockResolvedValue({ id: 'everinn', features: [] })
     await save()
-    expect(disableFeature).toHaveBeenCalledWith('suites', 'export', { reason: 'Deprecated', message: undefined, until: undefined })
+    expect(disableFeature).toHaveBeenCalledWith('everinn', 'export', { reason: 'Deprecated', message: undefined, until: undefined })
   })
 
   it('opens filled in when the feature is already disabled', async () => {

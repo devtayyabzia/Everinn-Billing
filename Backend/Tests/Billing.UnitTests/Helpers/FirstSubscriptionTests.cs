@@ -16,31 +16,31 @@ public class FirstSubscriptionTests
     private readonly ApplicationFeature _users;
     private readonly ApplicationFeature _projects;
     private readonly ApplicationFeature _boards;
-    private readonly ProductApplication _suites;
+    private readonly ProductApplication _everinn;
     private readonly BillingPlan _plan;
     private readonly BillingPlanVersion _version;
     private readonly BillingPlanPrice _price;
 
     public FirstSubscriptionTests()
     {
-        _suites = new ProductApplication { Id = Guid.NewGuid(), Name = "Suites" };
+        _everinn = new ProductApplication { Id = Guid.NewGuid(), Name = "Everinn" };
         _users = Feature("users", "Users", FeatureKind.Quota, "users", 0);
         _projects = Feature("projects", "Projects", FeatureKind.Quota, "projects", 1);
         _boards = Feature("boards", "Boards", FeatureKind.Boolean, "", 2);
-        _suites.Features = [_users, _projects, _boards];
+        _everinn.Features = [_users, _projects, _boards];
 
         _plan = new BillingPlan { Id = Guid.NewGuid(), Name = "Business", Interval = BillingInterval.Monthly };
         _version = new BillingPlanVersion { Id = Guid.NewGuid(), Plan = _plan, VersionNumber = 1, TrialDays = 14, SeatBillingModel = SeatBillingModel.PerSeat };
-        var planApplication = new BillingPlanApplication { Id = Guid.NewGuid(), ApplicationId = _suites.Id, Application = _suites };
+        var planApplication = new BillingPlanApplication { Id = Guid.NewGuid(), ApplicationId = _everinn.Id, Application = _everinn };
         var usersInPlan = new BillingPlanFeature
         {
-            Id = Guid.NewGuid(), ApplicationId = _suites.Id, ApplicationFeatureId = _users.Id, IsEnabled = true,
+            Id = Guid.NewGuid(), ApplicationId = _everinn.Id, ApplicationFeatureId = _users.Id, IsEnabled = true,
             Quantity = 10, MaxAdditionalQuantity = 20, AdditionalQuantityStep = 5
         };
         planApplication.Features =
         [
             usersInPlan,
-            new BillingPlanFeature { Id = Guid.NewGuid(), ApplicationId = _suites.Id, ApplicationFeatureId = _projects.Id, IsEnabled = true, IsUnlimited = true }
+            new BillingPlanFeature { Id = Guid.NewGuid(), ApplicationId = _everinn.Id, ApplicationFeatureId = _projects.Id, IsEnabled = true, IsUnlimited = true }
         ];
         _version.Applications = [planApplication];
         _price = new BillingPlanPrice
@@ -55,7 +55,7 @@ public class FirstSubscriptionTests
         => new() { Id = Guid.NewGuid(), ApplicationId = Guid.Empty, Code = code, Name = name, Kind = kind, UnitLabel = unit, SortOrder = sort };
 
     private FirstSubscription.Result Build(params OrganizationExtraRequest[] extras)
-        => FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_suites], extras, Parties, Now);
+        => FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_everinn], extras, Parties, Now);
 
     [Fact]
     public void CopiesEveryFeature_AndSwitchesOffThoseThePlanLeavesOut()
@@ -102,7 +102,7 @@ public class FirstSubscriptionTests
         Assert.Equal(new DateOnly(2026, 12, 27), result.Invoice.DueOn);
         Assert.Equal(result.Invoice.DueOn, result.Invoice.OriginalDueOn);
         Assert.Equal(9_500, result.Invoice.Total);
-        Assert.Equal("Business plan, 1 month, 10 Suites users", Assert.Single(result.Invoice.Lines).Description);
+        Assert.Equal("Business plan, 1 month, 10 Everinn users", Assert.Single(result.Invoice.Lines).Description);
         Assert.Equal("owner@example.com", result.Invoice.PayerEmail);
         Assert.Equal("PAKISTAN", result.Invoice.RegionCodeSnapshot);
     }
@@ -115,7 +115,7 @@ public class FirstSubscriptionTests
         // Users come in packs of 5 at 800 a pack: 10 users are 2 packs.
         Assert.Equal(11_100, result.Invoice.Total);
         var line = result.Invoice.Lines.Single(item => item.LineType == InvoiceLineType.ExtraUnits);
-        Assert.Equal("Suites, extra users, 2 packs of 5", line.Description);
+        Assert.Equal("Everinn, extra users, 2 packs of 5", line.Description);
         Assert.Equal((2, 800m, 1_600m), (line.Quantity, line.UnitAmount, line.LineTotal));
         Assert.Equal(10, Assert.Single(result.Subscription.FeatureAdjustments).Quantity);
         var adjustment = Assert.Single(result.Subscription.FeatureAdjustments);
@@ -160,7 +160,7 @@ public class FirstSubscriptionTests
     [Fact]
     public void WithTrialDaysOnThePlan_ButAllowTrialFalse_IsPendingDueInSevenDays_NotTrialing()
     {
-        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_suites], [], Parties, Now, allowTrial: false);
+        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_everinn], [], Parties, Now, allowTrial: false);
 
         Assert.Equal(SubscriptionStatus.Pending, result.Subscription.Status);
         Assert.Null(result.Subscription.TrialEndsAt);
@@ -170,7 +170,7 @@ public class FirstSubscriptionTests
     [Fact]
     public void IsCurrentFalse_BuildsAWaitingSubscription()
     {
-        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_suites], [], Parties, Now, isCurrent: false);
+        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_everinn], [], Parties, Now, isCurrent: false);
 
         Assert.False(result.Subscription.IsCurrent);
     }
@@ -178,7 +178,7 @@ public class FirstSubscriptionTests
     [Fact]
     public void KindPlanChange_SetsTheInvoicesKind()
     {
-        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_suites], [], Parties, Now, kind: InvoiceKind.PlanChange);
+        var result = FirstSubscription.Build(OrganizationId, "PK", _plan, _version, _price, [_everinn], [], Parties, Now, kind: InvoiceKind.PlanChange);
 
         Assert.Equal(InvoiceKind.PlanChange, result.Invoice.Kind);
     }

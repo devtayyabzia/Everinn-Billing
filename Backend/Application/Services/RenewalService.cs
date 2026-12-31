@@ -27,7 +27,7 @@ public class RenewalService
     private readonly ICompanyProfileRepository _company;
     private readonly IEmailService _emails;
     private readonly IPolarClient _polar;
-    private readonly ISuitesClient _suites;
+    private readonly IEverinnClient _everinn;
     private readonly PolarPaymentService _polarPayments;
     private readonly TimeProvider _clock;
     private readonly ILogger<RenewalService> _logger;
@@ -35,7 +35,7 @@ public class RenewalService
     public RenewalService(
         ISubscriptionRepository subscriptions, IOrganizationRepository organizations, IPlanRepository plans,
         IApplicationRepository applications, IRegionRepository regions, IInvoiceRepository invoices,
-        ICompanyProfileRepository company, IEmailService emails, IPolarClient polar, ISuitesClient suites,
+        ICompanyProfileRepository company, IEmailService emails, IPolarClient polar, IEverinnClient everinn,
         PolarPaymentService polarPayments, TimeProvider clock, ILogger<RenewalService> logger)
     {
         _subscriptions = subscriptions;
@@ -47,7 +47,7 @@ public class RenewalService
         _company = company;
         _emails = emails;
         _polar = polar;
-        _suites = suites;
+        _everinn = everinn;
         _polarPayments = polarPayments;
         _clock = clock;
         _logger = logger;
@@ -156,18 +156,18 @@ public class RenewalService
         return true;
     }
 
-    // Null when the usage does not fit the plan. When Suites does not answer this throws, so the renewal waits for the next run.
-    // Only Suites reports usage for now.
+    // Null when the usage does not fit the plan. When Everinn does not answer this throws, so the renewal waits for the next run.
+    // Only Everinn reports usage for now.
     private async Task<Dictionary<Guid, int>?> GetUsageExtras(
         Organization organization, BillingPlanVersion version, IReadOnlyCollection<ProductApplication> applications, CancellationToken cancellationToken)
     {
-        var suites = applications.FirstOrDefault(application => application.Id == Applications.SuitesId);
-        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.SuitesId);
-        if (suites == null || link == null)
+        var everinn = applications.FirstOrDefault(application => application.Id == Applications.EverinnId);
+        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.EverinnId);
+        if (everinn == null || link == null)
             return [];
 
-        var usage = await _suites.GetUsageAsync(link.ExternalOrganizationId, cancellationToken);
-        return UsageExtras.Needed(version, suites, usage);
+        var usage = await _everinn.GetUsageAsync(link.ExternalOrganizationId, cancellationToken);
+        return UsageExtras.Needed(version, everinn, usage);
     }
 
     private async Task<bool> Cancel(

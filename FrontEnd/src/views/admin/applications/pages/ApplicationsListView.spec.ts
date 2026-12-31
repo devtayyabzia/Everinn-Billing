@@ -14,7 +14,7 @@ vi.mock('@/services/applications', () => ({
 }))
 
 function application(overrides: Partial<Application> = {}): Application {
-  return { id: 'suites', code: 'suites', name: 'Suites', description: 'Office suite', isActive: true, featureCount: 6, disabledFeatureCount: 0, ...overrides }
+  return { id: 'everinn', code: 'everinn', name: 'Everinn', description: 'Office suite', isActive: true, featureCount: 6, disabledFeatureCount: 0, ...overrides }
 }
 
 async function mountView() {
@@ -60,12 +60,12 @@ describe('ApplicationsListView', () => {
 
     const view = await mountView()
 
-    expect(view.text()).toContain('Suites')
+    expect(view.text()).toContain('Everinn')
     expect(view.text()).toContain('TimeLinks')
-    expect(view.find('[data-test="disabled-suites"]').text()).toContain('2')
+    expect(view.find('[data-test="disabled-everinn"]').text()).toContain('2')
     const capsules = view.findAll('[data-on]').map(capsule => [capsule.text(), capsule.attributes('data-on')])
     expect(capsules).toContainEqual(['Active', 'true'])
     expect(capsules).toContainEqual(['Inactive', 'false'])
-    expect(view.find('[data-test="view-suites"]').attributes('href')).toBe('/admin/applications/suites')
+    expect(view.find('[data-test="view-everinn"]').attributes('href')).toBe('/admin/applications/everinn')
   })
 })

@@ -13,7 +13,7 @@ A feature is a limit or a switch on an application. The same feature moves throu
 | 3 | `SubscriptionPlanFeature` | The copy frozen on the running subscription. Later plan edits do not change it until renewal. |
 | 4 | `TenantFeatureAdjustment` | Extra packs bought on top of the included quantity. They stay pending until the invoice is paid. |
 
-The purchased limit is the included quantity plus the active extras. Live usage in Suites, TimeLinks, or TeamLinks is not counted yet, so a plan is not refused for being too small.
+The purchased limit is the included quantity plus the active extras. Live usage in Everinn, TimeLinks, or TeamLinks is not counted yet, so a plan is not refused for being too small.
 
 Only extra **users** are sold, in packs of `AdditionalQuantityStep` up to `MaxAdditionalQuantity`; other counted features are a fixed number or unlimited. The plan price is one line for the included quantity, worked out from the module prices. Extra users are a second line: packs × extra price. In a per-seat plan an extra user costs the module prices again, so it has no price of its own. See "Seats" in the Roadmap.
 
@@ -21,18 +21,18 @@ Code: `Backend/Core/Domain/Entities/Application/ApplicationFeatures.cs`, `Backen
 
 ## Modules (2026-12-30)
 
-Every feature belongs to one module of its application. Suites has eight modules. TimeLinks and TeamLinks have a single one, **App**.
+Every feature belongs to one module of its application. Everinn has eight modules. TimeLinks and TeamLinks have a single one, **App**.
 
 - A plan includes a module when any of the module's features is on. There is no separate plan or subscription row for a module.
-- `IsMandatory` on a module: every plan with the application includes it. For Suites these are Core and Employee Management.
+- `IsMandatory` on a module: every plan with the application includes it. For Everinn these are Core and Employee Management.
 - `IsMandatory` on a feature: every plan with its **module** includes it. Before 2026-12-30 it meant every plan with the application.
-- A module can need other modules. Every optional Suites module needs Employee Management.
+- A module can need other modules. Every optional Everinn module needs Employee Management.
 - `ParentFeatureId` still ties a feature to one it can't work without, inside a module: disabling Projects for everyone also stops Boards.
 - Saving and publishing a plan both check these rules (`ModuleRules`, `PlanModules`).
 - Any feature except Users can be disabled for everyone, mandatory ones too.
 - `PlanModulesSeeder` runs at startup and switches on mandatory features that existing plans and current subscriptions lack. A mandatory feature added in code therefore reaches everyone who has the module. A counted feature needs a limit from an admin, so it is logged and left off.
 
-To add a feature, give it a module in `ApplicationFeatures.cs`. To add a module, add it to `ApplicationModules.cs` with at least one mandatory feature. The Suites ids and codes must match Company Suits.
+To add a feature, give it a module in `ApplicationFeatures.cs`. To add a module, add it to `ApplicationModules.cs` with at least one mandatory feature. The Everinn ids and codes must match Everinn.
 
 ## Seeded applications and features
 
@@ -42,11 +42,11 @@ The lists below are `Applications.ApplicationSet()` and `ApplicationFeatures.Fea
 
 | Application | Code | Id |
 |---|---|---|
-| Suites | `suites` | `4f8c2a10-6b3e-4d91-9c27-1a5e8f0b2d44` |
+| Everinn | `everinn` | `4f8c2a10-6b3e-4d91-9c27-1a5e8f0b2d44` |
 | TimeLinks | `timelinks` | `7c1e9b32-0d54-4a68-b7f1-3e6a9c2d8f10` |
 | TeamLinks (not built yet, inactive) | `teamlinks` | `9e2d4c76-5a18-4f03-8b6e-2c7d1a9f4e55` |
 
-### Suites
+### Everinn
 
 | Module | Feature | Code | Kind | Parent | Mandatory in the module |
 |---|---|---|---|---|---|

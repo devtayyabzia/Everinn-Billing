@@ -22,7 +22,7 @@ function options(overrides: Partial<ExtrasOptions> = {}): ExtrasOptions {
     usageAvailable: true,
     features: [{
       applicationFeatureId: 'users',
-      applicationName: 'Suites',
+      applicationName: 'Everinn',
       label: 'users',
       included: 10,
       held: 5,
@@ -115,7 +115,7 @@ describe('BuyExtrasDialog', () => {
 
   it('shows a refusal about the extras next to them', async () => {
     getExtrasOptions.mockResolvedValue(options())
-    buyExtras.mockRejectedValue(new ApiError(400, 'Bad request', 'This plan allows at most 0 more extra Suites users.', [{ key: 'Extras', message: 'This plan allows at most 0 more extra Suites users.' }], false))
+    buyExtras.mockRejectedValue(new ApiError(400, 'Bad request', 'This plan allows at most 0 more extra Everinn users.', [{ key: 'Extras', message: 'This plan allows at most 0 more extra Everinn users.' }], false))
     const view = await mountDialog()
 
     await click('[data-test="extra-more"]')

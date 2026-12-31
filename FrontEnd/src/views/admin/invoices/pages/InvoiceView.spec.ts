@@ -16,7 +16,7 @@ const open: InvoiceDetails = {
     periodStart: '2026-12-27', periodLastDay: '2027-01-26', issuedAt: '2026-12-13T10:00:00Z', dueOn: '2026-12-27', payableUntil: '2027-01-26', interval: 'Monthly',
     gatewayName: 'Cash', trialEndsAt: '2026-12-27', startedAt: '2026-12-13T10:00:00Z',
     sellerName: 'Teamstack', sellerAddress: '', sellerEmail: 'billing@example.com', payerName: 'Indus Logistics', payerAddress: '', payerEmail: 'sara@indus.pk',
-    statusLabel: 'OPEN', kindLabel: 'First invoice', regionCode: 'ASIA', applications: ['Suites'], payWith: 'Cash or bank transfer', howToPay: 'Pay by bank transfer or in cash.',
+    statusLabel: 'OPEN', kindLabel: 'First invoice', regionCode: 'ASIA', applications: ['Everinn'], payWith: 'Cash or bank transfer', howToPay: 'Pay by bank transfer or in cash.',
     lines: [{ lineType: 'Plan', description: 'Business, monthly', quantity: 1, unitAmount: 13500, lineTotal: 13500 }],
   },
   payment: null,
@@ -38,7 +38,7 @@ const paid: InvoiceDetails = {
 const options: PaymentOptions = {
   invoiceId: 'inv-1', number: 'INV-0001', kind: 'First', organizationName: 'Indus Logistics', currency: 'PKR', amount: 13500, interval: 'Monthly',
   earliestDate: '2026-12-13', latestDate: '2026-12-14', paymentDate: '2026-12-14', periodStart: '2026-12-14', periodLastDay: '2027-01-13',
-  endsTrial: true, extras: '5 extra Suites users', ownerName: 'Sara Khan',
+  endsTrial: true, extras: '5 extra Everinn users', ownerName: 'Sara Khan',
 }
 
 const getInvoice = vi.fn()
@@ -214,7 +214,7 @@ describe('InvoiceView', () => {
 
     const effects = inBody('[data-test="payment-effects"]')!.textContent!
     expect(effects).toContain('the trial ends')
-    expect(effects).toContain('The 5 extra Suites users can be used.')
+    expect(effects).toContain('The 5 extra Everinn users can be used.')
     expect(effects).toContain('Sara Khan is emailed')
 
     getInvoice.mockResolvedValue(paid)
@@ -375,7 +375,7 @@ describe('InvoiceView', () => {
         subscriptionStatus: 'Active',
         invoice: {
           ...open.invoice, kind: 'Extras', kindLabel: 'Extras invoice', total: 905, amountDue: 905, dueOn: '2027-01-21', payableUntil: '2027-01-21', trialEndsAt: null,
-          lines: [{ lineType: 'ExtraUnits', description: 'Suites, extra users, 7 of 31 days', quantity: 5, unitAmount: 181, lineTotal: 905 }],
+          lines: [{ lineType: 'ExtraUnits', description: 'Everinn, extra users, 7 of 31 days', quantity: 5, unitAmount: 181, lineTotal: 905 }],
         },
         dueDate: { ...open.dueDate, canChange: false, canCancel: true, canReissue: false },
       }

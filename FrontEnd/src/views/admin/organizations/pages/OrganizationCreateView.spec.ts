@@ -13,8 +13,8 @@ const plansPage: PlanOptionsPage = {
     id: 'business', name: 'Business', description: 'For growing teams', interval: 'Monthly', isPublic: true, isUnrestricted: false,
     trialDays: 14, seatBillingModel: 'SeatBundle', priceId: 'price', currency: 'PKR', amount: 9500, gatewayName: 'Cash', isCash: true,
     applications: [{
-      applicationId: 'suites',
-      name: 'Suites',
+      applicationId: 'everinn',
+      name: 'Everinn',
       features: [{ applicationFeatureId: 'users', code: 'users', name: 'Users', kind: 'Quota', unitLabel: 'users', isUnlimited: false, quantity: 10, maxAdditionalQuantity: 20, additionalQuantityStep: 5, extraPackAmount: 800 }],
     }],
   }],
@@ -126,10 +126,10 @@ describe('OrganizationCreateView', () => {
     await flushPromises()
     expect(listPlanOptions).toHaveBeenLastCalledWith('PK', expect.objectContaining({ interval: 'Yearly', hasTrial: true }))
 
-    await view.find('[data-test="plan-search"]').setValue('suites')
+    await view.find('[data-test="plan-search"]').setValue('everinn')
     await new Promise(resolve => setTimeout(resolve, 350))
     await flushPromises()
-    expect(listPlanOptions).toHaveBeenLastCalledWith('PK', expect.objectContaining({ search: 'suites', hasTrial: true }))
+    expect(listPlanOptions).toHaveBeenLastCalledWith('PK', expect.objectContaining({ search: 'everinn', hasTrial: true }))
     expect(listPlanOptions).toHaveBeenCalledTimes(4)
   })
 
@@ -154,7 +154,7 @@ describe('OrganizationCreateView', () => {
     await fillUpToReview(view)
 
     expect(view.find('[data-test="review-plan"]').text()).toContain('14 days')
-    expect(view.find('[data-test="review-extras"]').text()).toContain('Suites users: +5')
+    expect(view.find('[data-test="review-extras"]').text()).toContain('Everinn users: +5')
     expect(view.find('[data-test="review-invoice"]').text()).toContain('PKR 10,300')
 
     await view.find('[data-test="create"]').trigger('click')
@@ -193,7 +193,7 @@ describe('OrganizationCreateView', () => {
     expect(box().attributes('aria-invalid')).toBeUndefined()
     await view.find('[data-test="next"]').trigger('click')
     await flushPromises()
-    expect(view.find('[data-test="review-extras"]').text()).toContain('Suites users: +10')
+    expect(view.find('[data-test="review-extras"]').text()).toContain('Everinn users: +10')
   })
 
   it('takes a refused owner email back to the owner step, on the email field', async () => {

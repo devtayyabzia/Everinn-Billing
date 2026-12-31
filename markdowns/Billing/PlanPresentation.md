@@ -2,7 +2,7 @@
 
 A plan presentation is the layout of the plan card. It does not store the price or the quota numbers. The card reads those from the plan version.
 
-One `BillingPlanVersion` can have several presentations. Each presentation belongs to one application, such as Suite360 or TimeLinks. `SortOrder` decides which card is shown first.
+One `BillingPlanVersion` can have several presentations. Each presentation belongs to one application, such as Everinn or TimeLinks. `SortOrder` decides which card is shown first.
 
 ```text
 BillingPlanVersion
@@ -84,11 +84,11 @@ The match is the same version and the same `ApplicationFeatureId`. The item does
 
 ## Example card
 
-Business Bundle for Suite360:
+Business Bundle for Everinn:
 
 | Band | Layout | Items |
 |---|---|---|
-| Header | `Horizontal` | `Badge` Suite360, `Badge` Most Popular |
+| Header | `Horizontal` | `Badge` Everinn, `Badge` Most Popular |
 | Title | `Vertical` | `Heading` Professional Plan |
 | What's included | `Grid` | `UsersIncluded`, `StorageLimit`, `Quota` |
 | Feature groups | `TwoColumn` | Two `FeatureGroup` items. Each group has `Feature` children |

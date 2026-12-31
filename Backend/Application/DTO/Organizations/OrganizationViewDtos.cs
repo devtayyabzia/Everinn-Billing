@@ -138,7 +138,7 @@ public sealed class OrganizationApplicationDto
     public bool InPlan { get; set; }
     /// <summary>The organization's id in the product; empty until it is linked.</summary>
     public string? ExternalOrganizationId { get; set; }
-    /// <summary>Only Company Suits can be linked for now.</summary>
+    /// <summary>Only Everinn can be linked for now.</summary>
     public bool CanLink { get; set; }
     public DateTime? LinkedAt { get; set; }
     public DateTime? SyncedAt { get; set; }

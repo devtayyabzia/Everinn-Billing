@@ -22,7 +22,7 @@ describe('FeatureHistoryDialog', () => {
       { id: '1', change: 'Disabled', reason: 'Maintenance', until: '2026-12-10T18:00:00Z', changedAt: '2026-12-10T09:00:00Z', changedByName: 'Maya Torres' },
     ])
 
-    mount(FeatureHistoryDialog, { props: { applicationId: 'suites', feature }, attachTo: document.body })
+    mount(FeatureHistoryDialog, { props: { applicationId: 'everinn', feature }, attachTo: document.body })
     await flushPromises()
 
     const items = [...document.body.querySelectorAll('[data-test="history"] li')].map(item => item.textContent ?? '')

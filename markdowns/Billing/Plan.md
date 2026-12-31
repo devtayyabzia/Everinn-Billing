@@ -5,7 +5,7 @@ Location: `src/Core/Domain/Entities/Billing/`
 
 ## 1. Objective
 
-Sell Suite360 per tenant.
+Sell Everinn per tenant.
 
 - Regions define currency. Countries attach to regions. Gateways are enabled per region.
 - A **BillingPlan** is the named product (Professional). Each plan has one or more **BillingPlanVersion** rows.

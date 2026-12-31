@@ -11,11 +11,11 @@ using Billing.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Billing.IntegrationTests.Organizations.CreateOrganizationTests;
-using static Billing.IntegrationTests.Subscriptions.SuitesUsageRenewalTests;
+using static Billing.IntegrationTests.Subscriptions.EverinnUsageRenewalTests;
 
 namespace Billing.IntegrationTests.Organizations;
 
-// An Active subscription on the Suites plan (10 users, up to 5 more in one pack at PKR 300 a month) with 7 of its
+// An Active subscription on the Everinn plan (10 users, up to 5 more in one pack at PKR 300 a month) with 7 of its
 // 31 days left: one extra user costs 300 × 7 / 31 = 67.74, rounded to PKR 68.
 [Collection(ApiCollection.Name)]
 public class BuyExtrasTests
@@ -37,7 +37,7 @@ public class BuyExtrasTests
     public async Task TheOptions_ShowEachExtraForTheDaysLeft_WithItsUsage()
     {
         var organizationId = await ActiveOrganizationAsync();
-        _factory.Suites.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = 12, ["projects"] = 1, ["boards"] = 0 };
+        _factory.Everinn.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = 12, ["projects"] = 1, ["boards"] = 0 };
         var admin = await _factory.CreateSystemAdminClientAsync();
 
         var options = await DataAsync(await admin.GetAsync($"/api/admin/organizations/{organizationId}/extras"));
@@ -45,7 +45,7 @@ public class BuyExtrasTests
         Assert.False(options.TryGetProperty("blockedMessage", out _));
         Assert.Equal((7, 31), (options.GetProperty("daysLeft").GetInt32(), options.GetProperty("periodDays").GetInt32()));
         var users = Assert.Single(options.GetProperty("features").EnumerateArray());
-        Assert.Equal(ApplicationFeatures.SuitesUsersId, users.GetProperty("applicationFeatureId").GetGuid());
+        Assert.Equal(ApplicationFeatures.EverinnUsersId, users.GetProperty("applicationFeatureId").GetGuid());
         Assert.Equal((10, 0, 5, 5), (users.GetProperty("included").GetInt32(), users.GetProperty("held").GetInt32(),
             users.GetProperty("moreAllowed").GetInt32(), users.GetProperty("step").GetInt32()));
         Assert.Equal((300m, 68m), (users.GetProperty("fullPackAmount").GetDecimal(), users.GetProperty("packAmount").GetDecimal()));
@@ -70,7 +70,7 @@ public class BuyExtrasTests
         Assert.Equal((FeatureAdjustmentStatus.PendingPayment, 7, 31), (extra.Status, extra.RemainingDays, extra.PeriodDays));
         Assert.Equal((SubscriptionStatus.Active, Today.AddDays(-24), Today.AddDays(7)),
             (subscription.Status, subscription.CurrentPeriodStart, subscription.CurrentPeriodEnd));
-        Assert.Equal("Your invoice for extras on Suites Co", (await ReadEmailAsync(invoice.Id)).Subject);
+        Assert.Equal("Your invoice for extras on Everinn Co", (await ReadEmailAsync(invoice.Id)).Subject);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class BuyExtrasTests
         var admin = await _factory.CreateSystemAdminClientAsync();
         (await BuyAsync(admin, organizationId, 5)).EnsureSuccessStatusCode();
         await UpdateSubscriptionAsync(organizationId, periodEnd: Today);
-        _factory.Suites.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = 10, ["projects"] = 3, ["boards"] = 0 };
+        _factory.Everinn.Usage[organizationId.ToString()] = new Dictionary<string, int> { ["users"] = 10, ["projects"] = 3, ["boards"] = 0 };
 
         using (var scope = _factory.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<RenewalService>().RenewDueSubscriptions();
@@ -248,15 +248,15 @@ public class BuyExtrasTests
         var invoice = ExtrasInvoice(await ReadAsync(organizationId));
         Assert.Empty(_factory.Polar.ChargedInvoiceIds);
         var email = Assert.Single(await ReadEmailsAsync(invoice.Id));
-        Assert.Equal("Your invoice for extras on Suites Co", email.Subject);
+        Assert.Equal("Your invoice for extras on Everinn Co", email.Subject);
         Assert.Contains($"/pay/{invoice.Id}", email.HtmlBody);
     }
 
     [Theory]
     [InlineData("declined", "Your payment could not be processed")]
     [InlineData("bank check", "Action required: confirm your payment")]
-    [InlineData("polar failing", "Your invoice for extras on Suites Co")]
-    [InlineData("card charges not enabled", "Your invoice for extras on Suites Co")]
+    [InlineData("polar failing", "Your invoice for extras on Everinn Co")]
+    [InlineData("card charges not enabled", "Your invoice for extras on Everinn Co")]
     public async Task Polar_ACardChargeThatDoesNotGoThrough_EmailsTheOwnerAWayToPay(string outcome, string subject)
     {
         _factory.Polar.HasSavedCard = true;
@@ -366,7 +366,7 @@ public class BuyExtrasTests
             .Where(email => email.AttachedInvoiceId == invoiceId).ToListAsync();
     }
 
-    // Paid, linked to Suites, and day 25 of a 31-day period.
+    // Paid, linked to Everinn, and day 25 of a 31-day period.
     private async Task<Guid> ActiveOrganizationAsync()
     {
         var organizationId = await DueOrganizationAsync(_factory);
@@ -376,7 +376,7 @@ public class BuyExtrasTests
 
     private static Task<HttpResponseMessage> BuyAsync(HttpClient admin, Guid organizationId, int users)
         => admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/extras",
-            new { extras = new[] { new { applicationFeatureId = ApplicationFeatures.SuitesUsersId, quantity = users } } });
+            new { extras = new[] { new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, quantity = users } } });
 
     private static Task<HttpResponseMessage> PayAsync(HttpClient admin, Guid invoiceId, DateOnly paidOn)
     {

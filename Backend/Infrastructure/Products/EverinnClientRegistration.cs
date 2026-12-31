@@ -7,24 +7,24 @@ using Polly;
 
 namespace Billing.Infrastructure.Products;
 
-public static class SuitesClientRegistration
+public static class EverinnClientRegistration
 {
     public const int MaxRetries = 2;
 
     private const string ReadPipeline = "read";
     private const string SyncPipeline = "sync";
 
-    public static IHttpClientBuilder AddSuitesClient(this IServiceCollection services, IConfiguration configuration)
+    public static IHttpClientBuilder AddEverinnClient(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<SuitesConfig>()
+        services.AddOptions<EverinnConfig>()
             .Bind(configuration.GetSection("Products:Suites"))
-            .Validate(suites => suites.IsValid, "Products:Suites needs BaseUrl (the absolute http(s) address of Company Suits) and SigningSecret.")
+            .Validate(everinn => everinn.IsValid, "Products:Suites needs BaseUrl (the absolute http(s) address of Everinn) and SigningSecret.")
             .ValidateOnStart();
 
         // The longest wait for an answer, with every retry included.
-        var client = services.AddHttpClient<ISuitesClient, SuitesClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
+        var client = services.AddHttpClient<IEverinnClient, EverinnClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
 
-        client.AddResilienceHandler("suites", (pipeline, context) =>
+        client.AddResilienceHandler("everinn", (pipeline, context) =>
         {
             if (context.InstanceName == SyncPipeline)
                 AddSyncStrategies(pipeline);
@@ -36,7 +36,7 @@ public static class SuitesClientRegistration
 
     #region Private helpers
 
-    // Retries when Suites can't be reached, is too slow, or answers 5xx, 408 or 429. Safe because these calls only read.
+    // Retries when Everinn can't be reached, is too slow, or answers 5xx, 408 or 429. Safe because these calls only read.
     private static void AddReadStrategies(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
     {
         pipeline.AddRetry(new HttpRetryStrategyOptions
@@ -50,8 +50,8 @@ public static class SuitesClientRegistration
         pipeline.AddTimeout(TimeSpan.FromSeconds(4));
     }
 
-    // A sync is a round trip: Suites calls billing back, giving it 10 seconds, before it answers. So each attempt waits
-    // longer than that, and only a call that never reached Suites is sent again: a slow or failed sync was already
+    // A sync is a round trip: Everinn calls billing back, giving it 10 seconds, before it answers. So each attempt waits
+    // longer than that, and only a call that never reached Everinn is sent again: a slow or failed sync was already
     // started there, and sending it again would only queue more calls back to billing.
     private static void AddSyncStrategies(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
     {

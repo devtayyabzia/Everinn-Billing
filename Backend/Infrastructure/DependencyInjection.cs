@@ -76,7 +76,7 @@ public static class DependencyInjection
             .Bind(configuration.GetSection("Payment:Polar"));
         services.AddScoped<IPolarClient, PolarClient>();
 
-        services.AddSuitesClient(configuration);
+        services.AddEverinnClient(configuration);
 
         return services;
     }

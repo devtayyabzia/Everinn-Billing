@@ -27,7 +27,7 @@ public sealed class ChoosePlanService
     public const int MaxReasonLength = 1000;
     public const string PendingMessage = "This organization already has a subscription waiting to be paid. Cancel it before choosing a plan.";
     public const string ChangedMessage = "This organization changed while you were choosing a plan. Reload and try again.";
-    public const string UsageUnavailableMessage = "Company Suits did not answer, so its usage can't be checked. Try again in a moment.";
+    public const string UsageUnavailableMessage = "Everinn did not answer, so its usage can't be checked. Try again in a moment.";
 
     private readonly IOrganizationRepository _organizations;
     private readonly ISubscriptionRepository _subscriptions;
@@ -41,14 +41,14 @@ public sealed class ChoosePlanService
     private readonly TimeProvider _clock;
     private readonly IEmailService _emails;
     private readonly AdminPortalConfig _portal;
-    private readonly ISuitesClient _suites;
+    private readonly IEverinnClient _everinn;
     private readonly ILogger<ChoosePlanService> _logger;
 
     public ChoosePlanService(
         IOrganizationRepository organizations, ISubscriptionRepository subscriptions, IPlanRepository plans,
         IApplicationRepository applications, IRegionRepository regions, IInvoiceRepository invoices,
         ICompanyProfileRepository company, ICurrentUser currentUser, IUserRepository users, TimeProvider clock, IEmailService emails,
-        IOptions<AdminPortalConfig> portal, ISuitesClient suites, ILogger<ChoosePlanService> logger)
+        IOptions<AdminPortalConfig> portal, IEverinnClient everinn, ILogger<ChoosePlanService> logger)
     {
         _organizations = organizations;
         _subscriptions = subscriptions;
@@ -62,7 +62,7 @@ public sealed class ChoosePlanService
         _clock = clock;
         _emails = emails;
         _portal = portal.Value;
-        _suites = suites;
+        _everinn = everinn;
         _logger = logger;
     }
 
@@ -220,29 +220,29 @@ public sealed class ChoosePlanService
         return await _applications.GetListBySpec(new ApplicationSpecification { Ids = applicationIds, IncludeFeatures = true });
     }
 
-    // Only Company Suits reports usage for now. Without it in the plan, or without a linked organization, there is nothing to check.
+    // Only Everinn reports usage for now. Without it in the plan, or without a linked organization, there is nothing to check.
     private async Task<List<string>> FindFitProblemsAsync(
         Organization organization, BillingPlanVersion version, IReadOnlyCollection<ProductApplication> applications,
         IReadOnlyCollection<OrganizationExtraRequest> extras, CancellationToken cancellationToken)
     {
-        var suites = applications.FirstOrDefault(application => application.Id == Applications.SuitesId);
-        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.SuitesId);
-        if (suites == null || link == null)
+        var everinn = applications.FirstOrDefault(application => application.Id == Applications.EverinnId);
+        var link = organization.Applications.FirstOrDefault(item => item.ApplicationId == Applications.EverinnId);
+        if (everinn == null || link == null)
             return [];
 
-        var usage = await GetSuitesUsageAsync(link.ExternalOrganizationId, cancellationToken);
-        return UsageExtras.FindProblems(version, suites, usage, extras);
+        var usage = await GetEverinnUsageAsync(link.ExternalOrganizationId, cancellationToken);
+        return UsageExtras.FindProblems(version, everinn, usage, extras);
     }
 
-    private async Task<IReadOnlyDictionary<string, int>> GetSuitesUsageAsync(string suitesOrganizationId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, int>> GetEverinnUsageAsync(string everinnOrganizationId, CancellationToken cancellationToken)
     {
         try
         {
-            return await _suites.GetUsageAsync(suitesOrganizationId, cancellationToken);
+            return await _everinn.GetUsageAsync(everinnOrganizationId, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _logger.LogError(exception, "Reading the usage of Company Suits organization {SuitesOrganizationId} failed.", suitesOrganizationId);
+            _logger.LogError(exception, "Reading the usage of Everinn organization {EverinnOrganizationId} failed.", everinnOrganizationId);
             throw new UserVisibleException(UsageUnavailableMessage);
         }
     }

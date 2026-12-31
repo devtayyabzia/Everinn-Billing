@@ -2,8 +2,8 @@ using Billing.Core.Domain.Entities.Billing;
 
 namespace Billing.Application.DTO;
 
-/// <summary>What Company Suits needs to know about one organization. Suits reads the same shape (BillingSubscriptionDto); a change here must be made there too.</summary>
-public sealed class SuitesSubscriptionDto
+/// <summary>What Everinn needs to know about one organization. Everinn reads the same shape (BillingSubscriptionDto); a change here must be made there too.</summary>
+public sealed class EverinnSubscriptionDto
 {
     public Guid OrganizationId { get; set; }
     public Guid SubscriptionId { get; set; }
@@ -11,10 +11,10 @@ public sealed class SuitesSubscriptionDto
     public SubscriptionStatus Status { get; set; }
     public DateOnly PeriodStart { get; set; }
     public DateOnly PeriodEnd { get; set; }
-    public List<SuitesFeatureDto> Features { get; set; } = [];
+    public List<EverinnFeatureDto> Features { get; set; } = [];
 }
 
-public sealed class SuitesFeatureDto
+public sealed class EverinnFeatureDto
 {
     public string Code { get; set; } = string.Empty;
     /// <summary>The plan includes it. Stays true while <see cref="UnavailableMessage"/> is set.</summary>

@@ -134,7 +134,7 @@ async function submit() {
           </div>
         </div>
 
-        <p v-if="!options.usageAvailable" class="m-0 text-[13px] text-muted-foreground" data-test="usage-unavailable">Company Suits did not answer, so its usage isn’t shown.</p>
+        <p v-if="!options.usageAvailable" class="m-0 text-[13px] text-muted-foreground" data-test="usage-unavailable">Everinn did not answer, so its usage isn’t shown.</p>
         <p v-if="errors.extras" id="extras" aria-invalid="true" tabindex="-1" role="alert" class="m-0 text-[13px] text-danger" data-test="extras-error">{{ errors.extras }}</p>
 
         <p v-if="!options.features.length && !options.blockedMessage" class="m-0 rounded-xl border px-4 py-6 text-center text-sm text-muted-foreground" data-test="no-extras">
