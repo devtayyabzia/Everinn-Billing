@@ -145,8 +145,7 @@ public class EverinnUsageRenewalTests
                     applicationId = Applications.EverinnId,
                     features = EverinnPlanFeatures.WithAlwaysOn(
                         new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 5, additionalQuantityStep = 5 },
-                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
-                        EverinnPlanFeatures.On(ApplicationFeatures.EverinnClientManagementId))
+                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 0, additionalQuantityStep = 1 })
                 }
             }
         })).EnsureSuccessStatusCode();
@@ -159,7 +158,7 @@ public class EverinnUsageRenewalTests
                     regionId = template.DefaultRegionId, gatewayId = template.CashId,
                     modules = new[]
                     {
-                        new { moduleId = ApplicationModules.EverinnCoreId, amount = 0m },
+                        new { moduleId = ApplicationModules.EverinnMiscellaneousId, amount = 0m },
                         new { moduleId = ApplicationModules.EverinnEmployeeManagementId, amount = 3000m },
                         new { moduleId = ApplicationModules.EverinnWorkManagementId, amount = 2000m }
                     },

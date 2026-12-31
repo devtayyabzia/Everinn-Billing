@@ -21,8 +21,8 @@ const modules = computed(() => includedModules(form.value))
 const perSeat = computed(() => form.value.seatBillingModel === 'PerSeat')
 const period = computed(() => form.value.interval === 'Monthly' ? 'per month' : 'per year')
 const totalText = computed(() => {
-  const users = includedUsers(form.value)
-  return perSeat.value ? `${period.value} for ${users} ${users === 1 ? 'user' : 'users'}` : period.value
+  const seats = includedUsers(form.value)
+  return perSeat.value ? `${period.value} for ${seats} ${seats === 1 ? 'seat' : 'seats'}` : period.value
 })
 const usable = (gateway: RegionGatewaySummary) => gateway.isEnabled && gateway.gatewayIsActive
 const priceFor = (regionId: string, gatewayId: string) =>
@@ -65,7 +65,7 @@ const lines = (region: Region, price: PriceForm) => [
   ...modules.value.map(({ module, label }) => ({
     id: fieldId.module(region.id, price.gatewayId, module.id),
     label,
-    sub: perSeat.value ? `each user, ${period.value}` : period.value,
+    sub: perSeat.value ? `each seat, ${period.value}` : period.value,
     changed: price.savedModules !== undefined && Number(price.modules[module.id] || NaN) !== Number(price.savedModules[module.id] || NaN),
     get: () => price.modules[module.id] ?? '',
     set: (value: string) => { price.modules[module.id] = value },

@@ -36,11 +36,11 @@ const activeCount = computed(() => props.prices.filter(price => price.isActive).
 
 const period = computed(() => props.interval === 'Monthly' ? 'per month' : 'per year')
 const rows = computed(() => [
-  { key: 'plan', label: 'Plan price', sub: props.seatModel === 'PerSeat' ? `${period.value} with the fewest users` : period.value, main: true, amount: (price: PlanPrice) => price.amount },
+  { key: 'plan', label: 'Plan price', sub: props.seatModel === 'PerSeat' ? `${period.value} for the first seat` : period.value, main: true, amount: (price: PlanPrice) => price.amount },
   ...props.modules.map(module => ({
     key: module.id,
     label: module.label,
-    sub: props.seatModel === 'PerSeat' ? `each user, ${period.value}` : period.value,
+    sub: props.seatModel === 'PerSeat' ? `each seat, ${period.value}` : period.value,
     main: false,
     amount: (price: PlanPrice) => price.modules.find(item => item.moduleId === module.id)?.amount,
   })),

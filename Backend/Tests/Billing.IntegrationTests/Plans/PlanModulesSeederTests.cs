@@ -43,7 +43,7 @@ public class PlanModulesSeederTests
         Guid[] expected =
         [
             .. EverinnPlanFeatures.AlwaysOn, ApplicationFeatures.EverinnUsersId,
-            ApplicationFeatures.EverinnProjectsId, ApplicationFeatures.EverinnClientManagementId
+            ApplicationFeatures.EverinnProjectsId
         ];
         var inPlan = await planFeatures.AsNoTracking().Where(feature => feature.IsEnabled).ToListAsync();
         var inCopy = await copiedFeatures.AsNoTracking().Where(feature => feature.IsEnabled).ToListAsync();
@@ -70,7 +70,7 @@ public class PlanModulesSeederTests
         var price = await context.BillingPlanPrices.AsNoTracking().Include(item => item.Modules)
             .SingleAsync(item => item.BillingPlanVersionId == versionId);
         Assert.Equal(3, price.Modules.Count);
-        Assert.Equal(price.Amount, price.Modules.Single(module => module.ModuleId == ApplicationModules.EverinnCoreId).Amount);
+        Assert.Equal(price.Amount, price.Modules.Single(module => module.ModuleId == ApplicationModules.EverinnEmployeeManagementId).Amount);
         Assert.Equal(price.Amount, price.Modules.Sum(module => module.Amount));
     }
 }

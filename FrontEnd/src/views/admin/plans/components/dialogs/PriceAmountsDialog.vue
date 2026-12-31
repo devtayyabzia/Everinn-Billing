@@ -167,7 +167,7 @@ async function submit() {
           <div v-for="module in modules" :key="module.id" class="flex min-h-11 items-center justify-between gap-3 py-1 text-sm">
             <span class="flex flex-col gap-px">
               <label :for="`price-module-${module.id}`">{{ module.label }}</label>
-              <span class="text-xs text-muted-foreground">{{ seatModel === 'PerSeat' ? 'each user, ' : '' }}{{ interval === 'Monthly' ? 'per month' : 'per year' }}</span>
+              <span class="text-xs text-muted-foreground">{{ seatModel === 'PerSeat' ? 'each seat, ' : '' }}{{ interval === 'Monthly' ? 'per month' : 'per year' }}</span>
             </span>
             <span class="flex flex-col items-end gap-0.5">
               <AffixInput
@@ -208,7 +208,7 @@ async function submit() {
           </div>
         </div>
 
-        <p v-if="!price && info.extraFeatures.length" class="m-0 text-[13px] text-muted-foreground">0 gives the extra users away.</p>
+        <p v-if="!price && info.extraFeatures.length" class="m-0 text-[13px] text-muted-foreground">0 gives the extra seats away.</p>
         <p v-if="changed" class="m-0 rounded-lg border border-dashed px-2.5 py-2 text-xs leading-normal text-muted-foreground">
           Saving replaces the {{ formatMoney(price!.amount, currency) }} price for new subscriptions and renewals.
           The old price stays in the history.

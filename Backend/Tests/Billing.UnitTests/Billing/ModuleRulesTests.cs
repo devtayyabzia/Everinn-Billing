@@ -11,7 +11,7 @@ public class ModuleRulesTests
     private static readonly Guid[] AlwaysIncluded =
     [
         ApplicationFeatures.EverinnUsersId, ApplicationFeatures.EverinnCalendarId, ApplicationFeatures.EverinnNoticeBoardId,
-        ApplicationFeatures.EverinnEmployeesId, ApplicationFeatures.EverinnDocumentsId, ApplicationFeatures.EverinnLeavesId
+        ApplicationFeatures.EverinnClientManagementId, ApplicationFeatures.EverinnTimeLinksIntegrationId, ApplicationFeatures.EverinnDocumentsId, ApplicationFeatures.EverinnLeavesId
     ];
 
     [Fact]
@@ -60,6 +60,13 @@ public class ModuleRulesTests
         => Assert.Empty(Problems(AlwaysIncluded));
 
     [Fact]
+    public void EveryEverinnPlan_HasTheFeaturesAgreedForIt()
+        => Assert.Equal(
+            AlwaysIncluded.Order(),
+            Features.Where(feature => feature.ApplicationId == Applications.EverinnId && feature.IsMandatory && Modules[feature.ModuleId].IsMandatory)
+                .Select(feature => feature.Id).Order());
+
+    [Fact]
     public void AMandatoryModule_CannotBeLeftOut()
         => Assert.Equal(
             ["Leaves is required in every plan that includes Everinn."],
@@ -69,7 +76,6 @@ public class ModuleRulesTests
     public void AnOptionalFeature_NeedsTheMandatoryOnesOfItsModule()
         => Assert.Equal(
             [
-                "Client Management is part of Work Management in Everinn. Include it too, or leave Work Management out.",
                 "Projects is part of Work Management in Everinn. Include it too, or leave Work Management out."
             ],
             Problems([.. AlwaysIncluded, ApplicationFeatures.EverinnBoardsId]).Order());

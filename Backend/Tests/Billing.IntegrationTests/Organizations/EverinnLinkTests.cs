@@ -57,7 +57,7 @@ public class EverinnLinkTests
         Assert.Empty(data.GetProperty("problems").EnumerateArray());
         Assert.Equal("Active", data.GetProperty("status").GetString());
         var features = data.GetProperty("features").EnumerateArray().ToDictionary(feature => feature.GetProperty("name").GetString()!);
-        Assert.Equal((12, 10, 15, true, true), Feature(features["Users"]));
+        Assert.Equal((12, 10, 15, true, true), Feature(features["Employees"]));
         Assert.Equal((3, 3, 3, true, true), Feature(features["Projects"]));
         Assert.Equal(7, features["Boards"].GetProperty("used").GetInt32());
         Assert.False(features["Boards"].GetProperty("inPlan").GetBoolean());
@@ -73,8 +73,8 @@ public class EverinnLinkTests
         var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, everinnId)));
 
         Assert.False(data.GetProperty("canLink").GetBoolean());
-        Assert.Equal(["Users: 16 in use, but this plan allows at most 15."], Problems(data));
-        Assert.False(data.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("name").GetString() == "Users").GetProperty("fits").GetBoolean());
+        Assert.Equal(["Employees: 16 in use, but this plan allows at most 15."], Problems(data));
+        Assert.False(data.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("name").GetString() == "Employees").GetProperty("fits").GetBoolean());
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class EverinnLinkTests
         using var response = await LinkAsync(admin, organizationId, everinnId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Users: 16 in use, but this plan allows at most 15.", await response.Content.ReadAsStringAsync());
+        Assert.Contains("Employees: 16 in use, but this plan allows at most 15.", await response.Content.ReadAsStringAsync());
         Assert.Null(await ReadLinkAsync(organizationId));
         Assert.DoesNotContain(everinnId, _factory.Everinn.Synced);
     }

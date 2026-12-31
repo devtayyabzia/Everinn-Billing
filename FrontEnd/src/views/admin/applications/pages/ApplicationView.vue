@@ -60,7 +60,7 @@ function offBy(feature: ApplicationFeature) {
 
 const features = computed(() => (application.value?.features ?? []).map(feature => ({
   ...feature,
-  moduleName: application.value!.modules.length > 1 || application.value!.modules[0]?.name !== 'App'
+  moduleName: application.value!.modules.length > 1 || application.value!.modules[0]?.name !== 'Default'
     ? application.value!.modules.find(module => module.id === feature.moduleId)?.name
     : undefined,
   offByParent: offBy(feature),

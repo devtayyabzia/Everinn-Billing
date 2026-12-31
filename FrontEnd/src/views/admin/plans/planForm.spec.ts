@@ -1,13 +1,13 @@
 import type { CatalogApplication, PlanDetails } from '@/services/plans'
 import type { Region } from '@/services/regions'
 import { describe, expect, it } from 'vitest'
-import { emptyForm, extraFeatures, formFromPlan, includedModules, priceChanged, priceTotal, setIncluded, setModuleIncluded, toRequest, validateStep } from './planForm'
+import { emptyForm, extraFeatures, formFromPlan, includedModules, priceChanged, priceTotal, setIncluded, setModuleIncluded, setSeatModel, toRequest, validateStep } from './planForm'
 
 const catalog: CatalogApplication[] = [{
   id: 'app-1',
   code: 'TIMELINKS',
   name: 'TimeLinks',
-  modules: [{ id: 'app', code: 'app', name: 'App', description: '', isMandatory: true, requiredModuleIds: [] }],
+  modules: [{ id: 'app', code: 'app', name: 'Default', description: '', isMandatory: true, requiredModuleIds: [] }],
   features: [
     { id: 'users', moduleId: 'app', code: 'USERS', name: 'Users', description: '', kind: 'Quota', unitLabel: 'users', isMandatory: true, isUsers: true },
     { id: 'export', moduleId: 'app', code: 'EXPORT', name: 'Export', description: '', kind: 'Boolean', unitLabel: '', isMandatory: false, isUsers: false },
@@ -30,13 +30,13 @@ function plan(overrides: Partial<PlanDetails['currentVersion']> = {}): PlanDetai
         applicationId: 'app-1',
         name: 'TimeLinks',
         features: [
-          { applicationFeatureId: 'users', moduleId: 'app', moduleName: 'App', code: 'USERS', name: 'Users', kind: 'Quota', isMandatory: true, isEnabled: true, isUnlimited: false, quantity: 5, maxAdditionalQuantity: 10, additionalQuantityStep: 5 },
-          { applicationFeatureId: 'export', moduleId: 'app', moduleName: 'App', code: 'EXPORT', name: 'Export', kind: 'Boolean', isMandatory: false, isEnabled: true, isUnlimited: false, quantity: null, maxAdditionalQuantity: 0, additionalQuantityStep: 1 },
+          { applicationFeatureId: 'users', moduleId: 'app', moduleName: 'Default', code: 'USERS', name: 'Users', kind: 'Quota', isMandatory: true, isEnabled: true, isUnlimited: false, quantity: 5, maxAdditionalQuantity: 10, additionalQuantityStep: 5 },
+          { applicationFeatureId: 'export', moduleId: 'app', moduleName: 'Default', code: 'EXPORT', name: 'Export', kind: 'Boolean', isMandatory: false, isEnabled: true, isUnlimited: false, quantity: null, maxAdditionalQuantity: 0, additionalQuantityStep: 1 },
         ],
       }],
       prices: [
-        { id: 'old', regionId: 'pk', regionName: 'Pakistan', gatewayId: 'cash', gatewayName: 'Cash', currency: 'PKR', amount: 900, modules: [{ moduleId: 'app', name: 'App', amount: 900 }], isActive: false, createdAt: '2026-12-01T00:00:00Z', deactivatedAt: '2026-12-05T00:00:00Z', isReplaced: true, extras: [{ applicationFeatureId: 'users', applicationName: 'TimeLinks', featureName: 'Users', amount: 90 }] },
-        { id: 'new', regionId: 'pk', regionName: 'Pakistan', gatewayId: 'cash', gatewayName: 'Cash', currency: 'PKR', amount: 1000, modules: [{ moduleId: 'app', name: 'App', amount: 1000 }], isActive: true, createdAt: '2026-12-05T00:00:00Z', replacedPriceId: 'old', isReplaced: false, extras: [{ applicationFeatureId: 'users', applicationName: 'TimeLinks', featureName: 'Users', amount: 100 }] },
+        { id: 'old', regionId: 'pk', regionName: 'Pakistan', gatewayId: 'cash', gatewayName: 'Cash', currency: 'PKR', amount: 900, modules: [{ moduleId: 'app', name: 'Default', amount: 900 }], isActive: false, createdAt: '2026-12-01T00:00:00Z', deactivatedAt: '2026-12-05T00:00:00Z', isReplaced: true, extras: [{ applicationFeatureId: 'users', applicationName: 'TimeLinks', featureName: 'Users', amount: 90 }] },
+        { id: 'new', regionId: 'pk', regionName: 'Pakistan', gatewayId: 'cash', gatewayName: 'Cash', currency: 'PKR', amount: 1000, modules: [{ moduleId: 'app', name: 'Default', amount: 1000 }], isActive: true, createdAt: '2026-12-05T00:00:00Z', replacedPriceId: 'old', isReplaced: false, extras: [{ applicationFeatureId: 'users', applicationName: 'TimeLinks', featureName: 'Users', amount: 100 }] },
       ],
       ...overrides,
     },
@@ -192,7 +192,22 @@ describe('planForm', () => {
     expect(extraFeatures(form)).toEqual([])
 
     users.quantity = '60'
-    expect(Object.values(validateStep('applications', form, regions))).toEqual(['Enter 60 or more, or leave it empty for no cap.'])
+    expect(Object.values(validateStep('applications', form, regions))).toEqual(['Enter 60 or more, or leave it empty for no limit.'])
+  })
+
+  it('includes one seat per seat, also in a draft saved with more', () => {
+    const form = emptyForm(catalog)
+    const users = form.apps[0]!.features[0]!
+    users.quantity = '10'
+    setSeatModel(form, 'SeatBundle')
+    expect(users.quantity).toBe('10')
+    setSeatModel(form, 'PerSeat')
+    expect(form.seatBillingModel).toBe('PerSeat')
+    expect(users.quantity).toBe('1')
+
+    const saved = plan({ seatBillingModel: 'PerSeat', status: 'Draft' })
+    saved.currentVersion.applications[0]!.features[0]!.quantity = 3
+    expect(formFromPlan(saved, catalog).apps[0]!.features[0]!.quantity).toBe('1')
   })
 
   it('reads the cap back from a saved per-seat plan', () => {

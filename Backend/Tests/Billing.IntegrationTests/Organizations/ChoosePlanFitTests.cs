@@ -25,9 +25,9 @@ public class ChoosePlanFitTests
 
     [Theory]
     [InlineData(10, 0, null)]
-    [InlineData(12, 0, "Users: 12 in use, but this plan includes 10. Add at least 5 extra.")]
+    [InlineData(12, 0, "Employees: 12 in use, but this plan includes 10. Add at least 5 extra.")]
     [InlineData(12, 5, null)]
-    [InlineData(16, 5, "Users: 16 in use, but this plan allows at most 15.")]
+    [InlineData(16, 5, "Employees: 16 in use, but this plan allows at most 15.")]
     public async Task CheckingAPlan_ComparesItWithTheUsageInEverinn(int users, int extraUsers, string? expected)
     {
         var (admin, organizationId, planId) = await LinkedOrganizationAsync();

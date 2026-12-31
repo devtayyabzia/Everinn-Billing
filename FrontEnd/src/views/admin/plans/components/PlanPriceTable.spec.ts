@@ -56,10 +56,10 @@ describe('PlanPriceTable', () => {
     expect(rows[4]!.find('[role="rowheader"]').text()).toContain('Everinn, extra users')
   })
 
-  it('says module prices are for each user in a per-seat plan', () => {
+  it('says module prices are for each seat in a per-seat plan', () => {
     const headers = render({ seatModel: 'PerSeat', extraFeatures: [] }).findAll('[role="rowheader"]').map(header => header.text())
-    expect(headers[0]).toContain('with the fewest users')
-    expect(headers[2]).toContain('each user, per month')
+    expect(headers[0]).toContain('for the first seat')
+    expect(headers[2]).toContain('each seat, per month')
   })
 
   it('counts active prices and notes what a changed price replaced', () => {

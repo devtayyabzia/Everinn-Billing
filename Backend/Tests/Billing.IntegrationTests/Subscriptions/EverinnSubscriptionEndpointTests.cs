@@ -36,8 +36,41 @@ public class EverinnSubscriptionEndpointTests
         Assert.Equal((false, false, (int?)null), Limits(subscription, "boards"));
         Assert.Equal((true, false, (int?)null), Limits(subscription, "leaves"));
         Assert.Equal((false, false, (int?)null), Limits(subscription, "jobs"));
-        // Every Everinn feature in the catalogue, which other tests may add to.
-        Assert.Equal(await EverinnFeatureCountAsync(), subscription.GetProperty("features").GetArrayLength());
+        Assert.Equal((true, false, (int?)null), Limits(subscription, "client_management"));
+        // Every Everinn feature in the catalogue, which other tests may add to, and the two older codes.
+        Assert.Equal(await EverinnFeatureCountAsync() + 2, subscription.GetProperty("features").GetArrayLength());
+    }
+
+    // Everinn gives access to employee and integration pages by these codes until it knows the new features.
+    [Fact]
+    public async Task TheOlderCodes_AreStillSent_AndOneIntegrationBeingDownDoesNotStopTheOthers()
+    {
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        await ChangeAsync(context => context.SubscriptionPlanFeatures.IgnoreQueryFilters()
+            .Where(feature => feature.TenantId == organizationId && feature.ApplicationFeatureId == ApplicationFeatures.EverinnMattermostIntegrationId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(feature => feature.IsEnabled, true)));
+
+        var before = await ReadAsync(organizationId);
+        JsonElement oneDown, bothDown;
+        try
+        {
+            await SetDisabledAsync(ApplicationFeatures.EverinnMattermostIntegrationId, true);
+            oneDown = await ReadAsync(organizationId);
+            await SetDisabledAsync(ApplicationFeatures.EverinnTimeLinksIntegrationId, true);
+            bothDown = await ReadAsync(organizationId);
+        }
+        finally
+        {
+            await SetDisabledAsync(ApplicationFeatures.EverinnMattermostIntegrationId, false);
+            await SetDisabledAsync(ApplicationFeatures.EverinnTimeLinksIntegrationId, false);
+        }
+
+        Assert.Equal((true, false, (int?)null), Limits(before, "employees"));
+        Assert.Equal((true, false, (int?)null), Limits(before, "integrations"));
+        Assert.Equal((false, false, (int?)null), Limits(before, "google_calendar_integration"));
+        Assert.True(Feature(oneDown, "mattermost_integration").TryGetProperty("unavailableMessage", out _));
+        Assert.False(Feature(oneDown, "integrations").TryGetProperty("unavailableMessage", out _));
+        Assert.Equal("Back soon", Feature(bothDown, "integrations").GetProperty("unavailableMessage").GetString());
     }
 
     [Fact]
@@ -175,10 +208,12 @@ public class EverinnSubscriptionEndpointTests
         return (feature.GetProperty("isEnabled").GetBoolean(), feature.GetProperty("isUnlimited").GetBoolean(), feature.TryGetProperty("limit", out var limit) ? limit.GetInt32() : null);
     }
 
-    private Task SetProjectsDisabledAsync(bool isDisabled)
+    private Task SetProjectsDisabledAsync(bool isDisabled) => SetDisabledAsync(ApplicationFeatures.EverinnProjectsId, isDisabled);
+
+    private Task SetDisabledAsync(Guid featureId, bool isDisabled)
         => ChangeAsync(async context =>
         {
-            var feature = await context.ApplicationFeatures.SingleAsync(item => item.Id == ApplicationFeatures.EverinnProjectsId);
+            var feature = await context.ApplicationFeatures.SingleAsync(item => item.Id == featureId);
             feature.IsDisabled = isDisabled;
             feature.DisabledReason = isDisabled ? FeatureDisabledReason.Maintenance : null;
             feature.DisabledMessage = isDisabled ? "Back soon" : null;

@@ -201,16 +201,16 @@ public class PlanPricesTests
     }
 
     [Fact]
-    public async Task APerSeatPlan_CostsItsModulesForEveryIncludedSeat_AndAnotherSeatCostsTheSame()
+    public async Task APerSeatPlan_CostsItsModulesForOneSeat_AndAnotherSeatCostsTheSame()
     {
         var admin = await _factory.CreateSystemAdminClientAsync();
         var setup = await SetUpAsync(admin);
-        await MakePerSeatAsync(admin, setup.PlanId, seats: 3);
+        (await MakePerSeatAsync(admin, setup.PlanId, seats: 1)).EnsureSuccessStatusCode();
 
         using var withExtra = await SavePricesAsync(admin, setup.PlanId, Price(setup.RegionId, setup.CashId, 200m, 300m));
         using var response = await SavePricesAsync(admin, setup.PlanId, new
         {
-            regionId = setup.RegionId, gatewayId = setup.CashId, modules = new[] { new { moduleId = ApplicationModules.TimeLinksAppId, amount = 200m } }
+            regionId = setup.RegionId, gatewayId = setup.CashId, modules = new[] { new { moduleId = ApplicationModules.TimeLinksDefaultId, amount = 200m } }
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, withExtra.StatusCode);
@@ -218,14 +218,13 @@ public class PlanPricesTests
         var data = await DataAsync(response);
         Assert.Empty(data.GetProperty("extraFeatures").EnumerateArray());
         var price = Assert.Single(data.GetProperty("prices").EnumerateArray());
-        Assert.Equal(600m, price.GetProperty("amount").GetDecimal());
+        Assert.Equal(200m, price.GetProperty("amount").GetDecimal());
         Assert.Equal(200m, Assert.Single(price.GetProperty("modules").EnumerateArray()).GetProperty("amount").GetDecimal());
         Assert.Equal(200m, Assert.Single(price.GetProperty("extras").EnumerateArray()).GetProperty("amount").GetDecimal());
 
-        // More included seats raise the total of a price the draft already has.
-        await MakePerSeatAsync(admin, setup.PlanId, seats: 4);
-        using var after = await admin.GetAsync($"/api/admin/plans/{setup.PlanId}/prices");
-        Assert.Equal(800m, Assert.Single((await DataAsync(after)).GetProperty("prices").EnumerateArray()).GetProperty("amount").GetDecimal());
+        using var moreIncluded = await MakePerSeatAsync(admin, setup.PlanId, seats: 3);
+        Assert.Equal(HttpStatusCode.BadRequest, moreIncluded.StatusCode);
+        Assert.Contains("its quantity is 1", (await FirstErrorAsync(moreIncluded)).ToString());
     }
 
     [Theory]
@@ -246,7 +245,7 @@ public class PlanPricesTests
         if (rule == "one module left out")
             modules.RemoveAt(1);
         if (rule == "a module of another application")
-            modules.Add(new { moduleId = ApplicationModules.TimeLinksAppId, amount = 1m });
+            modules.Add(new { moduleId = ApplicationModules.TimeLinksDefaultId, amount = 1m });
         if (rule == "a module twice")
             modules.Add(modules[0]);
         using var response = await admin.PutAsJsonAsync($"/api/admin/plans/{planId}/prices/{price.GetProperty("id").GetGuid()}", new
@@ -276,21 +275,20 @@ public class PlanPricesTests
                     applicationId = Applications.EverinnId,
                     features = EverinnPlanFeatures.WithAlwaysOn(
                         new { applicationFeatureId = ApplicationFeatures.EverinnUsersId, isEnabled = true, quantity = 10, maxAdditionalQuantity = 0, additionalQuantityStep = 1 },
-                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 5, additionalQuantityStep = 1 },
-                        EverinnPlanFeatures.On(ApplicationFeatures.EverinnClientManagementId))
+                        new { applicationFeatureId = ApplicationFeatures.EverinnProjectsId, isEnabled = true, quantity = 3, maxAdditionalQuantity = 5, additionalQuantityStep = 1 })
                 }
             }
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Only extra users", (await FirstErrorAsync(response)).ToString());
+        Assert.Contains("Only extra seats", (await FirstErrorAsync(response)).ToString());
     }
 
-    private static async Task MakePerSeatAsync(HttpClient admin, Guid planId, int seats)
+    private static async Task<HttpResponseMessage> MakePerSeatAsync(HttpClient admin, Guid planId, int seats)
     {
         using var current = await admin.GetAsync($"/api/admin/plans/{planId}");
         var name = (await DataAsync(current)).GetProperty("name").GetString();
-        using var saved = await admin.PutAsJsonAsync($"/api/admin/plans/{planId}", new
+        return await admin.PutAsJsonAsync($"/api/admin/plans/{planId}", new
         {
             name,
             interval = "Monthly",
@@ -311,7 +309,6 @@ public class PlanPricesTests
                 }
             }
         });
-        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
     }
 
     private sealed record Setup(Guid PlanId, Guid RegionId, Guid CashId, Guid StripeId);

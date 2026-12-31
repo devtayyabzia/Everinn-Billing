@@ -11,6 +11,12 @@ public class EverinnSubscriptionService
 {
     private const string DefaultUnavailableMessage = "This feature is temporarily unavailable.";
 
+    private static readonly string[] IntegrationCodes =
+    [
+        ApplicationFeatures.TimeLinksIntegrationCode, ApplicationFeatures.GoogleCalendarIntegrationCode,
+        ApplicationFeatures.MattermostIntegrationCode, ApplicationFeatures.ZkTecoIntegrationCode
+    ];
+
     private readonly IOrganizationRepository _organizations;
     private readonly ISubscriptionRepository _subscriptions;
     private readonly IApplicationRepository _applications;
@@ -60,6 +66,14 @@ public class EverinnSubscriptionService
         var mayUseEverinn = planApplication != null && everinn.IsActive && linkIsActive;
         var now = _clock.GetUtcNow().UtcDateTime;
 
+        var features = everinn.Features
+            .OrderBy(feature => feature.SortOrder)
+            .Select(feature => mayUseEverinn
+                ? ToFeature(feature, subscription, planApplication!, everinn.Features, now)
+                : new EverinnFeatureDto { Code = feature.Code })
+            .ToList();
+        features.AddRange(OlderFeatures(features));
+
         return new EverinnSubscriptionDto
         {
             OrganizationId = organizationId,
@@ -68,13 +82,28 @@ public class EverinnSubscriptionService
             Status = subscription.Status,
             PeriodStart = subscription.CurrentPeriodStart,
             PeriodEnd = subscription.CurrentPeriodEnd,
-            Features = everinn.Features
-                .OrderBy(feature => feature.SortOrder)
-                .Select(feature => mayUseEverinn
-                    ? ToFeature(feature, subscription, planApplication!, everinn.Features, now)
-                    : new EverinnFeatureDto { Code = feature.Code })
-                .ToList()
+            Features = features
         };
+    }
+
+    // Everinn still gives access by these two codes. Remove them once it knows the features that replaced them.
+    private static List<EverinnFeatureDto> OlderFeatures(List<EverinnFeatureDto> features)
+    {
+        var employees = features.Single(feature => feature.Code == ApplicationFeatures.UsersCode);
+        var integrations = features.Where(feature => feature.IsEnabled && IntegrationCodes.Contains(feature.Code)).ToList();
+        // One integration being unavailable must not stop the others, so it shows only when all of them are.
+        var unavailable = integrations.Count > 0 && integrations.All(feature => feature.UnavailableMessage != null) ? integrations[0] : null;
+        return
+        [
+            new EverinnFeatureDto { Code = "employees", IsEnabled = employees.IsEnabled },
+            new EverinnFeatureDto
+            {
+                Code = "integrations",
+                IsEnabled = integrations.Count > 0,
+                UnavailableMessage = unavailable?.UnavailableMessage,
+                UnavailableUntil = unavailable?.UnavailableUntil
+            }
+        ];
     }
 
     private Task<TenantSubscription?> ReadSubscription(Guid organizationId, bool? isCurrent)

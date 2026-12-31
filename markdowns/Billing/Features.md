@@ -13,26 +13,35 @@ A feature is a limit or a switch on an application. The same feature moves throu
 | 3 | `SubscriptionPlanFeature` | The copy frozen on the running subscription. Later plan edits do not change it until renewal. |
 | 4 | `TenantFeatureAdjustment` | Extra packs bought on top of the included quantity. They stay pending until the invoice is paid. |
 
-The purchased limit is the included quantity plus the active extras. Live usage in Everinn, TimeLinks, or TeamLinks is not counted yet, so a plan is not refused for being too small.
+The purchased limit is the included quantity plus the active extras. Everinn reports its live usage, and a plan or renewal that doesn't fit it is refused. TimeLinks and TeamLinks do not report usage yet.
 
-Only extra **users** are sold, in packs of `AdditionalQuantityStep` up to `MaxAdditionalQuantity`; other counted features are a fixed number or unlimited. The plan price is one line for the included quantity, worked out from the module prices. Extra users are a second line: packs × extra price. In a per-seat plan an extra user costs the module prices again, so it has no price of its own. See "Seats" in the Roadmap.
+Only extra **seats** are sold. The seat feature has the code `users` in every application; it is named Employees in Everinn and Users elsewhere. Other counted features are a fixed number or unlimited. The plan price is one line for the included quantity, worked out from the module prices. Extra seats are a second line.
+
+- **Per seat:** the quantity is always 1. Every further seat costs the module prices again, so it has no price of its own, and an admin may set the most seats allowed.
+- **Bundle:** the price includes a chosen number of seats. More are bought in packs of `AdditionalQuantityStep`, up to `MaxAdditionalQuantity`, at the extra price.
+
+See "Seats" in the Roadmap.
 
 Code: `Backend/Core/Domain/Entities/Application/ApplicationFeatures.cs`, `Backend/Core/Domain/Billing/BillingPricing.cs`, `Backend/Application/Helpers/SubscriptionPlanCopy.cs`, `Backend/Application/Helpers/FirstSubscription.cs`, `Backend/Application/Helpers/RenewalSubscription.cs`.
 
-## Modules (2026-12-30)
+## Modules (2026-12-30, regrouped 2026-12-31)
 
-Every feature belongs to one module of its application. Everinn has eight modules. TimeLinks and TeamLinks have a single one, **App**.
+Every feature belongs to one module of its application. Everinn has eight modules. TimeLinks and TeamLinks have a single one, **Default**.
 
 - A plan includes a module when any of the module's features is on. There is no separate plan or subscription row for a module.
-- `IsMandatory` on a module: every plan with the application includes it. For Everinn these are Core and Employee Management.
+- `IsMandatory` on a module: every plan with the application includes it. For Everinn these are Employee Management and Miscellaneous.
 - `IsMandatory` on a feature: every plan with its **module** includes it. Before 2026-12-30 it meant every plan with the application.
 - A module can need other modules. Every optional Everinn module needs Employee Management.
-- `ParentFeatureId` still ties a feature to one it can't work without, inside a module: disabling Projects for everyone also stops Boards.
+- `ParentFeatureId` still ties a feature to one it can't work without, inside a module: disabling Projects for everyone also stops Boards. Prices belong to modules, never to a single feature.
 - Saving and publishing a plan both check these rules (`ModuleRules`, `PlanModules`).
-- Any feature except Users can be disabled for everyone, mandatory ones too.
+- Any feature except the seat feature can be disabled for everyone, mandatory ones too.
 - `PlanModulesSeeder` runs at startup and switches on mandatory features that existing plans and current subscriptions lack. A mandatory feature added in code therefore reaches everyone who has the module. A counted feature needs a limit from an admin, so it is logged and left off.
 
 To add a feature, give it a module in `ApplicationFeatures.cs`. To add a module, add it to `ApplicationModules.cs` with at least one mandatory feature. The Everinn ids and codes must match Everinn.
+
+Each integration is a feature of the module it belongs with, because some cost us more than others. TimeLinks Integration is in every Everinn plan and works with any TimeLinks organization, whatever plan that organization is on.
+
+Everinn does not know the new features yet. Until it does, the subscription endpoint also sends the two older codes it gives access by: `employees` (on when Employees is) and `integrations` (on when any integration is). So Everinn can't switch integrations one by one yet.
 
 ## Seeded applications and features
 
@@ -50,20 +59,22 @@ The lists below are `Applications.ApplicationSet()` and `ApplicationFeatures.Fea
 
 | Module | Feature | Code | Kind | Parent | Mandatory in the module |
 |---|---|---|---|---|---|
-| **Core** (always) | Users | `users` | Quota | | Yes |
-| | Calendar | `calendar` | On/off | | Yes |
-| | Notice Board | `notice_board` | On/off | | Yes |
-| | Integrations | `integrations` | On/off | | |
-| **Employee Management** (always) | Employee Records | `employees` | On/off | | Yes |
+| **Employee Management** (always) | Employees | `users` | Quota | | Yes |
 | | Documents | `documents` | On/off | | Yes |
 | | Leaves | `leaves` | On/off | | Yes |
 | | Reimbursements | `reimbursements` | On/off | | |
 | | Evaluations | `evaluations` | On/off | | |
+| **Miscellaneous** (always) | Notice Board | `notice_board` | On/off | | Yes |
+| | Calendar | `calendar` | On/off | | Yes |
+| | Google Calendar Integration | `google_calendar_integration` | On/off | Calendar | |
+| | Client Management | `client_management` | On/off | | Yes |
+| | TimeLinks Integration | `timelinks_integration` | On/off | | Yes |
+| | Mattermost Integration | `mattermost_integration` | On/off | | |
 | **Attendance** | Attendance | `attendance` | On/off | | Yes |
 | | Rota | `rota` | On/off | Attendance | |
+| | ZKTeco Integration | `zkteco_integration` | On/off | Attendance | |
 | **Recruitment** | Jobs | `jobs` | On/off | | Yes |
 | **Work Management** | Projects | `projects` | Quota | | Yes |
-| | Client Management | `client_management` | On/off | Projects | Yes |
 | | Boards | `boards` | Quota | Projects | |
 | **Resource Management** | Resourcing | `resourcing` | On/off | | Yes |
 | **Assets** | Assets | `assets` | On/off | | Yes |
@@ -74,7 +85,7 @@ The lists below are `Applications.ApplicationSet()` and `ApplicationFeatures.Fea
 
 | Feature | Code | Kind | Unit | Mandatory |
 |---|---|---|---|---|
-| Users | `users` | Quota | user | Yes |
+| Users | `users` | Quota | users | Yes |
 | Blur Screenshots | `blur_screenshots` | On/off | | |
 | AI Day Summary | `ai_day_summary` | On/off | | |
 | Retention Period | `retention_period` | On/off | | |
@@ -94,7 +105,7 @@ Seeded descriptions:
 
 | Feature | Code | Kind | Unit | Mandatory |
 |---|---|---|---|---|
-| Users | `users` | Quota | user | Yes |
+| Users | `users` | Quota | users | Yes |
 
 Seeded description: people who can sign in to the application.
 
@@ -125,8 +136,8 @@ Screens: `FrontEnd/src/views/admin/applications/`. API: `AdminApplicationsContro
 | Polar saved-card renewal | Built. A saved card and a Polar price in the region issue the Polar invoice and charge it. No saved card, or no Polar customer, stays on the Cash invoice | `RenewalService.HasSavedPaymentMethod` path, `PolarPaymentService.ChargeRenewalAsync`, `PolarClient` |
 | Polar webhook | Built. `POST /api/webhooks/polar`. Only a verified `order.paid` marks the invoice Paid | `PolarWebhookController`, `PolarWebhookService` |
 | Stripe | Gateway and empty settings only. No charge, checkout, or webhook | `Payment:Stripe` in `appsettings.json` |
-| Mid-cycle extras | Not built. Extras are chosen with the plan or carried into the next renewal | Roadmap T44 |
-| Entitlement checks against live usage | Not built. The fit check on choose-plan returns OK | Roadmap T35 |
+| Mid-cycle extras | Built. An admin buys extra seats for an Active subscription; they work once the invoice is paid. Lowering them again is not built (Roadmap T44b) | `ExtrasPurchaseService`, `ExtrasPurchase`. Dialog `BuyExtrasDialog.vue` |
+| Entitlement checks against live usage | Built for Everinn when choosing a plan, linking and renewing. Nothing stops an organization from going over its limits inside Everinn yet | `UsageExtras`, `EverinnLinkService`. Roadmap T36 and M4 |
 | Linking a plan to a Polar or Stripe catalog product | Paused. One reusable Polar product is used, and each order sends its own amount | `tasks/14-external-product-linking.md` |
 
 ## Renewal, in the order the job uses

@@ -393,7 +393,7 @@ public sealed class PlanPriceService
         if (extras.Select(extra => extra.ApplicationFeatureId).Distinct().Count() != extras.Count)
             throw PricesError($"Each feature can have only one extra price in {where}.");
         if (version.SeatBillingModel == SeatBillingModel.PerSeat && extras.Count > 0)
-            throw PricesError("In a per-seat plan every seat costs the same, so extra users have no price of their own.");
+            throw PricesError("In a per-seat plan every seat costs the same, so extra seats have no price of their own.");
 
         var needed = ExtraFeatures(version).ToDictionary(feature => feature.ApplicationFeatureId);
         foreach (var extra in extras)

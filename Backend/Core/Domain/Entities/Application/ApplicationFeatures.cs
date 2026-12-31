@@ -15,9 +15,11 @@ public static class ApplicationFeatures
     public const string CalendarCode = "calendar";
     public const string EvaluationsCode = "evaluations";
     public const string ResourcingCode = "resourcing";
-    public const string IntegrationsCode = "integrations";
+    public const string TimeLinksIntegrationCode = "timelinks_integration";
+    public const string GoogleCalendarIntegrationCode = "google_calendar_integration";
+    public const string MattermostIntegrationCode = "mattermost_integration";
+    public const string ZkTecoIntegrationCode = "zkteco_integration";
     public const string NoticeBoardCode = "notice_board";
-    public const string EmployeesCode = "employees";
     public const string DocumentsCode = "documents";
     public const string RotaCode = "rota";
     public const string SalariesCode = "salaries";
@@ -34,10 +36,13 @@ public static class ApplicationFeatures
     public static readonly Guid EverinnCalendarId = Guid.Parse("ca01e3eb-8c21-482f-8ebe-4bc1e63f165e");
     public static readonly Guid EverinnEvaluationsId = Guid.Parse("e045fdeb-81ca-47ad-bfb9-10a31d097cc1");
     public static readonly Guid EverinnResourcingId = Guid.Parse("4590948e-97ad-4059-963a-768a9b6bd646");
-    public static readonly Guid EverinnIntegrationsId = Guid.Parse("fc102d41-8cd0-4d5b-bc0c-6531c5b20cd3");
+    // Was the single Integrations feature until each integration got its own.
+    public static readonly Guid EverinnTimeLinksIntegrationId = Guid.Parse("fc102d41-8cd0-4d5b-bc0c-6531c5b20cd3");
+    public static readonly Guid EverinnGoogleCalendarIntegrationId = Guid.Parse("5d0c8a3e-91b7-4f26-8e4d-7a2b6c1f0e93");
+    public static readonly Guid EverinnMattermostIntegrationId = Guid.Parse("a7e4f912-3c5b-4d80-b6a9-0f8d2e7c4b15");
+    public static readonly Guid EverinnZkTecoIntegrationId = Guid.Parse("e2b96d74-08fa-4c13-9d57-6b3e1a8f5c20");
     public static readonly Guid EverinnClientManagementId = Guid.Parse("6a1f3c9d-2b74-4e88-a5d1-7c3e9f04b812");
     public static readonly Guid EverinnNoticeBoardId = Guid.Parse("09127e6a-23aa-49fa-838f-934f118f1149");
-    public static readonly Guid EverinnEmployeesId = Guid.Parse("8e042be7-2d9d-4623-8606-24ec52ace582");
     public static readonly Guid EverinnDocumentsId = Guid.Parse("16673135-50be-4f9d-93e6-660a42380a87");
     // The id Everinn already uses for it.
     public static readonly Guid EverinnRotaId = Guid.Parse("2d8e5b17-94c3-4f6a-8b20-e71c5a3d9f46");
@@ -68,45 +73,47 @@ public static class ApplicationFeatures
     [
         #region Everinn
         // The order runs through the whole application, module by module.
-        Users(EverinnUsersId, ApplicationModules.EverinnCoreId, Applications.EverinnId),
-        Mandatory(Boolean(EverinnCalendarId, ApplicationModules.EverinnCoreId, Applications.EverinnId, CalendarCode, "Calendar", "Company calendar and events.", 1)),
-        Mandatory(Boolean(EverinnNoticeBoardId, ApplicationModules.EverinnCoreId, Applications.EverinnId, NoticeBoardCode, "Notice Board", "Notices for everyone in the organization.", 2)),
-        Boolean(EverinnIntegrationsId, ApplicationModules.EverinnCoreId, Applications.EverinnId, IntegrationsCode, "Integrations", "TimeLinks and Google Calendar integrations.", 3),
+        Users(EverinnUsersId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, "Employees", "Employees who can sign in, with their records, departments and designations.", "employees"),
+        Mandatory(Boolean(EverinnDocumentsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, DocumentsCode, "Documents", "Employee documents and the ones each employee must provide.", 1)),
+        Mandatory(Boolean(EverinnLeavesId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, LeavesCode, "Leaves", "Leave policies, requests and balances.", 2)),
+        Boolean(EverinnReimbursementsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, ReimbursementsCode, "Reimbursements", "Expense claims, approval and payment.", 3),
+        Boolean(EverinnEvaluationsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, EvaluationsCode, "Evaluations", "Employee evaluations and templates.", 4),
 
-        Mandatory(Boolean(EverinnEmployeesId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, EmployeesCode, "Employee Records", "Employees, departments and designations.", 4)),
-        Mandatory(Boolean(EverinnDocumentsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, DocumentsCode, "Documents", "Employee documents and the ones each employee must provide.", 5)),
-        Mandatory(Boolean(EverinnLeavesId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, LeavesCode, "Leaves", "Leave policies, requests and balances.", 6)),
-        Boolean(EverinnReimbursementsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, ReimbursementsCode, "Reimbursements", "Expense claims, approval and payment.", 7),
-        Boolean(EverinnEvaluationsId, ApplicationModules.EverinnEmployeeManagementId, Applications.EverinnId, EvaluationsCode, "Evaluations", "Employee evaluations and templates.", 8),
+        Mandatory(Boolean(EverinnNoticeBoardId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, NoticeBoardCode, "Notice Board", "Notices for everyone in the organization.", 5)),
+        Mandatory(Boolean(EverinnCalendarId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, CalendarCode, "Calendar", "Company calendar and events.", 6)),
+        ChildOf(EverinnCalendarId, Boolean(EverinnGoogleCalendarIntegrationId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, GoogleCalendarIntegrationCode, "Google Calendar Integration", "Sends events to each person's Google Calendar.", 7)),
+        Mandatory(Boolean(EverinnClientManagementId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, ClientManagementCode, "Client Management", "Client pages: create, edit, archive and list clients.", 8)),
+        Mandatory(Boolean(EverinnTimeLinksIntegrationId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, TimeLinksIntegrationCode, "TimeLinks Integration", "Connects to any TimeLinks organization, whatever plan it is on.", 9)),
+        Boolean(EverinnMattermostIntegrationId, ApplicationModules.EverinnMiscellaneousId, Applications.EverinnId, MattermostIntegrationCode, "Mattermost Integration", "Sends messages to Mattermost and manages its accounts.", 10),
 
-        Mandatory(Boolean(EverinnAttendanceId, ApplicationModules.EverinnAttendanceId, Applications.EverinnId, AttendanceCode, "Attendance", "Attendance and shift management.", 9)),
-        ChildOf(EverinnAttendanceId, Boolean(EverinnRotaId, ApplicationModules.EverinnAttendanceId, Applications.EverinnId, RotaCode, "Rota", "Weekly staff rota with sites, split shifts and publishing.", 10)),
+        Mandatory(Boolean(EverinnAttendanceId, ApplicationModules.EverinnAttendanceId, Applications.EverinnId, AttendanceCode, "Attendance", "Attendance and shift management.", 11)),
+        ChildOf(EverinnAttendanceId, Boolean(EverinnRotaId, ApplicationModules.EverinnAttendanceId, Applications.EverinnId, RotaCode, "Rota", "Weekly staff rota with sites, split shifts and publishing.", 12)),
+        ChildOf(EverinnAttendanceId, Boolean(EverinnZkTecoIntegrationId, ApplicationModules.EverinnAttendanceId, Applications.EverinnId, ZkTecoIntegrationCode, "ZKTeco Integration", "Records attendance from ZKTeco fingerprint devices.", 13)),
 
-        Mandatory(Boolean(EverinnJobsId, ApplicationModules.EverinnRecruitmentId, Applications.EverinnId, JobsCode, "Jobs", "Job posts and applications.", 11)),
+        Mandatory(Boolean(EverinnJobsId, ApplicationModules.EverinnRecruitmentId, Applications.EverinnId, JobsCode, "Jobs", "Job posts and applications.", 14)),
 
-        Mandatory(Quota(EverinnProjectsId, ApplicationModules.EverinnWorkManagementId, Applications.EverinnId, ProjectsCode, "Projects", "Maximum projects.", "projects", 12)),
-        ChildOf(EverinnProjectsId, Mandatory(Boolean(EverinnClientManagementId, ApplicationModules.EverinnWorkManagementId, Applications.EverinnId, ClientManagementCode, "Client Management", "Client pages: create, edit, archive and list clients.", 13))),
-        ChildOf(EverinnProjectsId, Quota(EverinnBoardsId, ApplicationModules.EverinnWorkManagementId, Applications.EverinnId, BoardsCode, "Boards", "Boards and the maximum number of them.", "boards", 14)),
+        Mandatory(Quota(EverinnProjectsId, ApplicationModules.EverinnWorkManagementId, Applications.EverinnId, ProjectsCode, "Projects", "Maximum projects.", "projects", 15)),
+        ChildOf(EverinnProjectsId, Quota(EverinnBoardsId, ApplicationModules.EverinnWorkManagementId, Applications.EverinnId, BoardsCode, "Boards", "Boards and the maximum number of them.", "boards", 16)),
 
-        Mandatory(Boolean(EverinnResourcingId, ApplicationModules.EverinnResourceManagementId, Applications.EverinnId, ResourcingCode, "Resourcing", "Resource allocations and reporting.", 15)),
+        Mandatory(Boolean(EverinnResourcingId, ApplicationModules.EverinnResourceManagementId, Applications.EverinnId, ResourcingCode, "Resourcing", "Resource allocations and reporting.", 17)),
 
-        Mandatory(Boolean(EverinnAssetsId, ApplicationModules.EverinnAssetsId, Applications.EverinnId, AssetsCode, "Assets", "Company assets and who holds them.", 16)),
+        Mandatory(Boolean(EverinnAssetsId, ApplicationModules.EverinnAssetsId, Applications.EverinnId, AssetsCode, "Assets", "Company assets and who holds them.", 18)),
 
-        Mandatory(Boolean(EverinnSalariesId, ApplicationModules.EverinnPayrollId, Applications.EverinnId, SalariesCode, "Salaries", "Employee salaries and their history.", 17)),
-        Mandatory(Boolean(EverinnLoansId, ApplicationModules.EverinnPayrollId, Applications.EverinnId, LoansCode, "Loans", "Employee loans and repayments.", 18)),
+        Mandatory(Boolean(EverinnSalariesId, ApplicationModules.EverinnPayrollId, Applications.EverinnId, SalariesCode, "Salaries", "Employee salaries and their history.", 19)),
+        Mandatory(Boolean(EverinnLoansId, ApplicationModules.EverinnPayrollId, Applications.EverinnId, LoansCode, "Loans", "Employee loans and repayments.", 20)),
         #endregion
 
         #region TimeLinks
-        Users(TimeLinksUsersId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId),
-        Boolean(TimeLinksBlurScreenshotsId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, BlurScreenshotsCode, "Blur Screenshots", "Setting to blur captured screenshots to protect sensitive on-screen content.", 1),
-        Boolean(TimeLinksAiDaySummaryId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, AiDaySummaryCode, "AI Day Summary", "AI-generated summaries of each member's daily activity and work.", 2),
-        Boolean(TimeLinksRetentionPeriodId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, RetentionPeriodCode, "Retention Period", "Storage retention settings: how long screenshots and activity data are kept before deletion.", 3),
-        Boolean(TimeLinksClientManagementId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, ClientManagementCode, "Client Management", "Client pages and APIs: create, edit, archive and list clients.", 4),
-        Boolean(TimeLinksProjectManagementId, ApplicationModules.TimeLinksAppId, Applications.TimeLinksId, ProjectManagementCode, "Project Management", "Project administration: create projects, assign members, set budgets and manage project settings.", 5),
+        Users(TimeLinksUsersId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId),
+        Boolean(TimeLinksBlurScreenshotsId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId, BlurScreenshotsCode, "Blur Screenshots", "Setting to blur captured screenshots to protect sensitive on-screen content.", 1),
+        Boolean(TimeLinksAiDaySummaryId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId, AiDaySummaryCode, "AI Day Summary", "AI-generated summaries of each member's daily activity and work.", 2),
+        Boolean(TimeLinksRetentionPeriodId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId, RetentionPeriodCode, "Retention Period", "Storage retention settings: how long screenshots and activity data are kept before deletion.", 3),
+        Boolean(TimeLinksClientManagementId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId, ClientManagementCode, "Client Management", "Client pages and APIs: create, edit, archive and list clients.", 4),
+        Boolean(TimeLinksProjectManagementId, ApplicationModules.TimeLinksDefaultId, Applications.TimeLinksId, ProjectManagementCode, "Project Management", "Project administration: create projects, assign members, set budgets and manage project settings.", 5),
         #endregion
 
         #region TeamLinks
-        Users(TeamLinksUsersId, ApplicationModules.TeamLinksAppId, Applications.TeamLinksId)
+        Users(TeamLinksUsersId, ApplicationModules.TeamLinksDefaultId, Applications.TeamLinksId)
         #endregion
     ];
 
@@ -122,16 +129,19 @@ public static class ApplicationFeatures
         return feature;
     }
 
-    private static ApplicationFeature Users(Guid id, Guid moduleId, Guid applicationId) => new()
+    // The counted feature that plans sell seats of. Its code is the same in every application, whatever it is called there.
+    private static ApplicationFeature Users(
+        Guid id, Guid moduleId, Guid applicationId, string name = "Users", string description = "People who can sign in to the application.",
+        string unitLabel = "users") => new()
     {
         Id = id,
         ApplicationId = applicationId,
         ModuleId = moduleId,
         Code = UsersCode,
-        Name = "Users",
-        Description = "People who can sign in to the application.",
+        Name = name,
+        Description = description,
         Kind = FeatureKind.Quota,
-        UnitLabel = "user",
+        UnitLabel = unitLabel,
         IsMandatory = true,
         SortOrder = 0
     };

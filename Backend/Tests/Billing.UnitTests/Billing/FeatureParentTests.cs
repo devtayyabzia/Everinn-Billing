@@ -20,11 +20,13 @@ public class FeatureParentTests
     }
 
     [Fact]
-    public void BoardsAndClientManagement_BelongToProjects()
+    public void SomeFeatures_NeedAnother_AndClientManagementNeedsNone()
     {
         var features = ApplicationFeatures.FeatureSet().ToDictionary(feature => feature.Id);
 
         Assert.Equal(ApplicationFeatures.EverinnProjectsId, features[ApplicationFeatures.EverinnBoardsId].ParentFeatureId);
-        Assert.Equal(ApplicationFeatures.EverinnProjectsId, features[ApplicationFeatures.EverinnClientManagementId].ParentFeatureId);
+        Assert.Equal(ApplicationFeatures.EverinnAttendanceId, features[ApplicationFeatures.EverinnZkTecoIntegrationId].ParentFeatureId);
+        Assert.Equal(ApplicationFeatures.EverinnCalendarId, features[ApplicationFeatures.EverinnGoogleCalendarIntegrationId].ParentFeatureId);
+        Assert.Null(features[ApplicationFeatures.EverinnClientManagementId].ParentFeatureId);
     }
 }

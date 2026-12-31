@@ -97,9 +97,9 @@ const details = computed(() => {
     { title: 'Billing', description: value.hasSubscriptions ? 'Fixed now that organizations have subscribed.' : 'Fixed once an organization subscribes.', rows: [
       ['Interval', value.interval],
       ['Free trial', trial ? `${trial} days, once per organization` : 'No trial'],
-      ['How users are sold', value.currentVersion.seatBillingModel === 'PerSeat'
-        ? 'Per seat: every user costs the module prices, and the included users are the fewest paid for'
-        : 'Bundle: one price with a set number of users in it'],
+      ['How seats are sold', value.currentVersion.seatBillingModel === 'PerSeat'
+        ? 'Per seat: every seat costs the module prices'
+        : 'Bundle: one price with a set number of seats in it'],
     ] },
   ]
 })
@@ -112,7 +112,7 @@ function included(feature: PlanFeature) {
 function extrasText(feature: PlanFeature) {
   if (feature.code !== 'users' || feature.isUnlimited) return ''
   if (plan.value?.currentVersion.seatBillingModel === 'PerSeat')
-    return isUncapped(feature.maxAdditionalQuantity) ? 'No cap' : `Cap of ${(feature.quantity ?? 0) + feature.maxAdditionalQuantity} users`
+    return isUncapped(feature.maxAdditionalQuantity) ? 'No limit' : `Up to ${(feature.quantity ?? 0) + feature.maxAdditionalQuantity} in total`
   if (!feature.maxAdditionalQuantity) return 'No more can be bought'
   const packs = feature.additionalQuantityStep > 1 ? `, in packs of ${feature.additionalQuantityStep}` : ''
   return `Up to ${feature.maxAdditionalQuantity} more${packs}`
@@ -424,11 +424,11 @@ const problemsShown = computed(() => publishTried.value && !published.value && !
                 <tr class="text-left text-xs text-muted-foreground">
                   <th class="border-t px-4 py-2 font-medium">Feature</th>
                   <th class="border-t px-4 py-2 text-right font-medium">Included</th>
-                  <th class="hidden border-t px-4 py-2 font-medium md:table-cell">More users</th>
+                  <th class="hidden border-t px-4 py-2 font-medium md:table-cell">More seats</th>
                 </tr>
               </thead>
               <tbody v-for="(module, index) in modulesOf(application.features)" :key="module.id">
-                <tr v-if="index || module.name !== 'App'">
+                <tr v-if="index || module.name !== 'Default'">
                   <th colspan="3" scope="rowgroup" class="border-t bg-muted px-4 py-2 text-left font-semibold" :data-test="`module-${module.name}`">{{ module.name }}</th>
                 </tr>
                 <tr v-for="feature in module.features" :key="feature.applicationFeatureId">

@@ -342,8 +342,8 @@ public sealed class PlanPublishService
                 problems.Add(Issue(ApplicationsStep, $"Include at least one feature of {name}."));
             var included = planApplication.Features.Where(feature => feature.IsEnabled).Select(feature => feature.ApplicationFeatureId).ToHashSet();
             if (version.SeatBillingModel == SeatBillingModel.PerSeat && planApplication.Features.Any(feature =>
-                    feature.IsEnabled && feature.ApplicationFeature.Code == ApplicationFeatures.UsersCode && (feature.IsUnlimited || feature.AdditionalQuantityStep != 1)))
-                problems.Add(Issue(ApplicationsStep, $"Users in {name} is sold per seat, so it can't be unlimited or come in packs."));
+                    feature.IsEnabled && feature.ApplicationFeature.Code == ApplicationFeatures.UsersCode && (feature.IsUnlimited || feature.Quantity != 1 || feature.AdditionalQuantityStep != 1)))
+                problems.Add(Issue(ApplicationsStep, $"{name} is sold per seat, so its quantity is 1, without packs."));
             problems.AddRange(PlanModules.FindProblems(application, included).Select(problem => Issue(ApplicationsStep, problem)));
             foreach (var child in application.Features.Where(feature => feature.ParentFeatureId != null && included.Contains(feature.Id)))
             {

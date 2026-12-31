@@ -45,7 +45,7 @@ const childConnector = 'before:absolute before:-left-5 before:-top-2.5 before:h-
     </span>
     <p v-else class="m-0 text-[13px] text-muted-foreground">
       Pick the applications and modules in this plan, and what each includes. Each module gets a price in the next step.
-      {{ form.seatBillingModel === 'PerSeat' ? 'Users are sold per seat: the quantity is the fewest an organization pays for.' : 'Users are sold as a bundle: the included users come with the plan.' }}
+      {{ form.seatBillingModel === 'PerSeat' ? 'Seats are sold one by one, so their quantity is 1.' : 'Seats are sold as a bundle: the quantity comes with the plan.' }}
     </p>
     <FieldError v-if="errors['plan-apps']" id="plan-apps" role="alert">{{ errors['plan-apps'] }}</FieldError>
 
@@ -74,7 +74,7 @@ const childConnector = 'before:absolute before:-left-5 before:-top-2.5 before:h-
               <th class="w-[34%] border-t px-4 py-2 font-medium whitespace-nowrap">Feature</th>
               <th class="w-[12%] border-t px-4 py-2 font-medium whitespace-nowrap">Included</th>
               <th class="w-[26%] border-t px-4 py-2 font-medium whitespace-nowrap">Quantity</th>
-              <th class="w-[28%] border-t px-4 py-2 font-medium whitespace-nowrap">More users</th>
+              <th class="w-[28%] border-t px-4 py-2 font-medium whitespace-nowrap">More seats</th>
             </tr>
           </thead>
           <tbody>
@@ -124,7 +124,8 @@ const childConnector = 'before:absolute before:-left-5 before:-top-2.5 before:h-
                           :id="id(app, feature, 'quantity')"
                           :model-value="feature.isUnlimited ? '' : feature.quantity"
                           inputmode="numeric"
-                          :disabled="disabled() || feature.isUnlimited"
+                          :disabled="disabled() || feature.isUnlimited || (feature.isUsers && form.seatBillingModel === 'PerSeat')"
+                          :data-test="`quantity-${feature.name}`"
                           :aria-invalid="error(app, feature, 'quantity') ? 'true' : undefined"
                           :aria-describedby="error(app, feature, 'quantity') ? `${id(app, feature, 'quantity')}-error` : undefined"
                           :aria-label="`${feature.name} included`"
@@ -150,23 +151,23 @@ const childConnector = 'before:absolute before:-left-5 before:-top-2.5 before:h-
                 <td class="border-t px-4 py-2.5 align-middle">
                   <template v-if="showCap(feature)">
                     <div class="flex flex-wrap items-center gap-2 text-[13px] whitespace-nowrap text-muted-foreground">
-                      Cap of
+                      Up to
                       <Input
                         :id="id(app, feature, 'cap')"
                         v-model="feature.cap"
                         inputmode="numeric"
-                        placeholder="None"
+                        placeholder="No limit"
                         :disabled="disabled()"
                         :aria-invalid="error(app, feature, 'cap') ? 'true' : undefined"
                         :aria-describedby="error(app, feature, 'cap') ? `${id(app, feature, 'cap')}-error` : undefined"
-                        aria-label="Most users in total"
+                        :aria-label="`Most ${feature.unitLabel} in total`"
                         :class="numberInput"
                         :data-test="`cap-${feature.name}`"
                       />
-                      users
+                      {{ feature.unitLabel }}
                     </div>
                     <FieldError v-if="error(app, feature, 'cap')" :id="`${id(app, feature, 'cap')}-error`" class="mt-1 text-xs">{{ error(app, feature, 'cap') }}</FieldError>
-                    <span class="text-xs text-muted-foreground">Leave empty for no cap. Past it, the organization changes plan.</span>
+                    <span class="text-xs text-muted-foreground">Leave empty for no limit. Past it, the organization changes plan.</span>
                   </template>
                   <template v-else-if="showExtras(feature)">
                     <div class="flex flex-wrap items-center gap-2 text-[13px] whitespace-nowrap text-muted-foreground">

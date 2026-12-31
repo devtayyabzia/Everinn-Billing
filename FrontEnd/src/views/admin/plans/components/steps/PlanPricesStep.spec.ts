@@ -46,6 +46,6 @@ describe('PlanPricesStep', () => {
     const { view } = render('PerSeat')
     expect(view.findAll('input')).toHaveLength(2)
     expect(view.find('[data-test="price-total-Global-Cash"]').text()).toContain('70.00')
-    expect(view.text()).toContain('each user, per month')
+    expect(view.text()).toContain('each seat, per month')
   })
 })

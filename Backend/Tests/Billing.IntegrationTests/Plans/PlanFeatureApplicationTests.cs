@@ -149,7 +149,7 @@ public class PlanFeatureApplicationTests
         {
             Id = Guid.NewGuid(),
             ApplicationId = applicationId,
-            ModuleId = applicationId == Applications.EverinnId ? ApplicationModules.EverinnWorkManagementId : ApplicationModules.TimeLinksAppId,
+            ModuleId = applicationId == Applications.EverinnId ? ApplicationModules.EverinnWorkManagementId : ApplicationModules.TimeLinksDefaultId,
             Code = $"feature-{Guid.NewGuid():N}",
             Name = "Projects",
             Kind = FeatureKind.Quota

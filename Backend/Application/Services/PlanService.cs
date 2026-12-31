@@ -520,9 +520,9 @@ public sealed class PlanService
         }
 
         if (!feature.IsUsers && wanted.MaxAdditionalQuantity != 0)
-            throw ApplicationsStepError($"Only extra users can be sold, so {label} takes no extras. An organization that needs more changes plan.");
-        if (feature.IsUsers && seatModel == SeatBillingModel.PerSeat && (wanted.IsUnlimited || wanted.AdditionalQuantityStep != 1))
-            throw ApplicationsStepError($"{label} is sold per seat, so it can't be unlimited or come in packs.");
+            throw ApplicationsStepError($"Only extra seats can be sold, so {label} takes no extras. An organization that needs more changes plan.");
+        if (feature.IsUsers && seatModel == SeatBillingModel.PerSeat && (wanted.IsUnlimited || wanted.Quantity != 1 || wanted.AdditionalQuantityStep != 1))
+            throw ApplicationsStepError($"{label} is sold per seat, so its quantity is 1, without packs.");
 
         if (wanted.IsUnlimited)
         {

@@ -50,9 +50,11 @@ describe('PlanApplicationsStep', () => {
     const bundle = render().view
     expect(bundle.find('[data-test="extra-Users"]').exists()).toBe(true)
     expect(bundle.find('[data-test="cap-Users"]').exists()).toBe(false)
+    expect(bundle.find('[data-test="quantity-Users"]').attributes('disabled')).toBeUndefined()
 
     const perSeat = render('PerSeat').view
     expect(perSeat.find('[data-test="extra-Users"]').exists()).toBe(false)
     expect(perSeat.find('[data-test="cap-Users"]').exists()).toBe(true)
+    expect(perSeat.find('[data-test="quantity-Users"]').attributes('disabled')).toBeDefined()
   })
 })

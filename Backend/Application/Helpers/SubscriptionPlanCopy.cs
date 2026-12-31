@@ -33,9 +33,9 @@ public static class SubscriptionPlanCopy
         var seats = version.Applications.OrderBy(item => item.SortOrder).Select(planApplication =>
         {
             var application = applications.First(item => item.Id == planApplication.ApplicationId);
-            var usersId = application.Features.First(feature => feature.Code == ApplicationFeatures.UsersCode).Id;
-            var count = planApplication.Features.FirstOrDefault(feature => feature.ApplicationFeatureId == usersId)?.Quantity ?? 0;
-            return $"{count} {application.Name} {(count == 1 ? "user" : "users")}";
+            var users = application.Features.First(feature => feature.Code == ApplicationFeatures.UsersCode);
+            var count = planApplication.Features.FirstOrDefault(feature => feature.ApplicationFeatureId == users.Id)?.Quantity ?? 0;
+            return $"{count} {application.Name} {(count == 1 ? ExtraLabel(users).TrimEnd('s') : ExtraLabel(users))}";
         });
         return $"{description}, {string.Join(" and ", seats)}";
     }

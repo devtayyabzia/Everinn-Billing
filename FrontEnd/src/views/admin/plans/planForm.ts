@@ -18,7 +18,7 @@ export type StepKey = 'basics' | 'billing' | 'applications' | 'prices'
 
 export const steps: { key: StepKey, label: string, description: string }[] = [
   { key: 'basics', label: 'Basics', description: 'Name and who can choose it' },
-  { key: 'billing', label: 'Billing', description: 'Interval, trial and users' },
+  { key: 'billing', label: 'Billing', description: 'Interval, trial and seats' },
   { key: 'applications', label: 'Applications', description: 'What the plan includes' },
   { key: 'prices', label: 'Prices', description: 'Per region and gateway' },
 ]
@@ -55,7 +55,7 @@ export interface FeatureForm {
   quantity: string
   maxExtra: string
   step: string
-  /** Per-seat plans: the most users in total. Empty means no cap. */
+  /** Per-seat plans: the most seats in total. Empty means no limit. */
   cap: string
 }
 
@@ -186,6 +186,9 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
       row.isEnabled = feature.isEnabled
       row.isUnlimited = feature.isUnlimited
       row.quantity = feature.kind === 'Quota' ? text(feature.quantity) : ''
+      // A per-seat plan sells single seats. A draft from before that rule gets its one seat here.
+      if (row.isUsers && form.seatBillingModel === 'PerSeat' && plan.currentVersion.status === 'Draft')
+        row.quantity = '1'
       row.maxExtra = String(feature.maxAdditionalQuantity)
       row.step = String(feature.additionalQuantityStep)
       if (row.isUsers && form.seatBillingModel === 'PerSeat')
@@ -221,7 +224,18 @@ export function formFromPlan(plan: PlanDetails, catalog: CatalogApplication[]): 
 
 /** A one-module application is called by its own name; others by the module's, with the application's when the plan has several. */
 export const moduleLabel = (applicationName: string, moduleName: string, applicationCount: number) =>
-  moduleName === 'App' ? applicationName : applicationCount > 1 ? `${applicationName}, ${moduleName}` : moduleName
+  moduleName === 'Default' ? applicationName : applicationCount > 1 ? `${applicationName}, ${moduleName}` : moduleName
+
+/** Chooses how seats are sold. Per seat, the plan's price is for one seat, so the quantity is always 1. */
+export function setSeatModel(form: PlanForm, model: SeatBillingModel) {
+  form.seatBillingModel = model
+  if (model !== 'PerSeat') return
+  for (const feature of form.apps.flatMap(app => app.features)) {
+    if (!feature.isUsers) continue
+    feature.quantity = '1'
+    feature.isUnlimited = false
+  }
+}
 
 export const isModuleIncluded = (app: AppForm, module: ApplicationModule) =>
   module.isMandatory || app.features.some(feature => feature.moduleId === module.id && feature.isEnabled)
@@ -343,7 +357,7 @@ export function validateStep(step: StepKey, form: PlanForm, regions: Region[]): 
         if (form.seatBillingModel === 'PerSeat') {
           const cap = feature.cap.trim()
           const fewest = Math.max(1, Number(feature.quantity) || 1)
-          if (cap && (!wholeNumber.test(cap) || Number(cap) < fewest)) errors[id('cap')] = `Enter ${fewest} or more, or leave it empty for no cap.`
+          if (cap && (!wholeNumber.test(cap) || Number(cap) < fewest)) errors[id('cap')] = `Enter ${fewest} or more, or leave it empty for no limit.`
           continue
         }
         const most = feature.maxExtra.trim()
