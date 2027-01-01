@@ -41,7 +41,7 @@ To add a feature, give it a module in `ApplicationFeatures.cs`. To add a module,
 
 Each integration is a feature of the module it belongs with, because some cost us more than others. TimeLinks Integration is in every Everinn plan and works with any TimeLinks organization, whatever plan that organization is on.
 
-Everinn does not know the new features yet. Until it does, the subscription endpoint also sends the two older codes it gives access by: `employees` (on when Employees is) and `integrations` (on when any integration is). So Everinn can't switch integrations one by one yet.
+Everinn has the same modules and features on its branch `feature/application-modules` (2027-01-01), not yet deployed. Until it is, the subscription endpoint also sends the two older codes it gives access by: `employees` (on when Employees is) and `integrations` (on when any integration is). The two older codes can be removed once it is deployed. Everinn does not yet gate Documents, Notice Board, Client Management, Salaries or Loans.
 
 ## Seeded applications and features
 

@@ -29,8 +29,8 @@ function usage(overrides: Partial<EverinnUsage> = {}): EverinnUsage {
     canLink: true,
     problems: [],
     features: [
-      { applicationFeatureId: 'u', name: 'Users', used: 8, included: 10, max: 20, isUnlimited: false, inPlan: true, fits: true },
-      { applicationFeatureId: 'b', name: 'Boards', used: 31, isUnlimited: true, inPlan: true, fits: true },
+      { applicationFeatureId: 'u', moduleName: 'Employee Management', name: 'Users', used: 8, included: 10, max: 20, limit: 10, extraNeeded: 0, isUnlimited: false, inPlan: true, fits: true },
+      { applicationFeatureId: 'b', moduleName: 'Work Management', name: 'Boards', used: 31, isUnlimited: true, inPlan: true, fits: true },
     ],
     ...overrides,
   }
@@ -80,6 +80,16 @@ describe('LinkEverinnDialog', () => {
     expect(getEverinnUsage).not.toHaveBeenCalled()
   })
 
+  it('groups the features under their modules', async () => {
+    getEverinnUsage.mockResolvedValue(usage())
+    await mountDialog()
+    await pickAndContinue('indus-logistics')
+
+    expect(text('[data-test="fit-module-Employee Management"]')).toContain('Users')
+    expect(text('[data-test="fit-module-Employee Management"]')).not.toContain('Boards')
+    expect(text('[data-test="fit-module-Work Management"]')).toContain('Boards')
+  })
+
   it('selects an organization, reads the usage of every feature on Continue, and links it', async () => {
     getEverinnUsage.mockResolvedValue(usage())
     linkEverinn.mockResolvedValue({ synced: true })
@@ -96,8 +106,8 @@ describe('LinkEverinnDialog', () => {
 
     expect(getEverinnUsage).toHaveBeenCalledWith('org-1', 'everinn-1')
     expect(el('[data-test="step-2"]')!.getAttribute('aria-current')).toBe('step')
-    expect(text('[data-test="fit-Users"]')).toContain('8 / 20')
-    expect(text('[data-test="fit-Users"]')).toContain('10 in the plan, up to 10 extra')
+    expect(text('[data-test="fit-Users"]')).toContain('8 / 10')
+    expect(text('[data-test="fit-Users"]')).toContain('10 in the plan, 0 extra paid · up to 20')
     expect(text('[data-test="fit-Boards"]')).toContain('Unlimited')
     expect(text('[data-test="fit-summary"]')).toBe('All limits fit')
     expect(el('[data-test="owner-different"]')).toBeNull()
@@ -148,11 +158,40 @@ describe('LinkEverinnDialog', () => {
     expect(toast.warning).toHaveBeenCalled()
   })
 
+  it('asks for extras to be bought first when the usage is above what is paid for', async () => {
+    getEverinnUsage.mockResolvedValue(usage({
+      canLink: false,
+      problems: ['Users: 12 in use, but this organization has 10. Buy at least 5 extra first.'],
+      features: [{ applicationFeatureId: 'u', moduleName: 'Employee Management', name: 'Users', used: 12, included: 10, max: 15, limit: 10, extraNeeded: 5, isUnlimited: false, inPlan: true, fits: false }],
+    }))
+    await mountDialog()
+
+    await pickAndContinue('indus-logistics')
+
+    expect(text('[data-test="fit-Users"]')).toContain('12 / 10')
+    expect(text('[data-test="fit-Users"]')).toContain('Buy 5 extra')
+    expect(text('[data-test="fit-summary"]')).toBe('Extras needed')
+    expect(text('[data-test="link-problems"]')).toContain('Buy at least 5 extra first')
+    expect(el<HTMLButtonElement>('[data-test="confirm-link"]')!.disabled).toBe(true)
+  })
+
+  it('names no maximum for a per-seat plan without a cap', async () => {
+    getEverinnUsage.mockResolvedValue(usage({
+      features: [{ applicationFeatureId: 'u', moduleName: 'Employee Management', name: 'Employees', used: 8, included: 1, max: null, limit: 10, extraNeeded: 0, isUnlimited: false, inPlan: true, fits: true }],
+    }))
+    await mountDialog()
+
+    await pickAndContinue('indus-logistics')
+
+    expect(text('[data-test="fit-Employees"]')).toContain('1 in the plan, 9 extra paid')
+    expect(text('[data-test="fit-Employees"]')).not.toContain('up to')
+  })
+
   it('refuses when the usage is over what the plan allows', async () => {
     getEverinnUsage.mockResolvedValue(usage({
       canLink: false,
       problems: ['Users: 27 in use, but this plan allows at most 20.'],
-      features: [{ applicationFeatureId: 'u', name: 'Users', used: 27, included: 10, max: 20, isUnlimited: false, inPlan: true, fits: false }],
+      features: [{ applicationFeatureId: 'u', moduleName: 'Employee Management', name: 'Users', used: 27, included: 10, max: 20, limit: 10, extraNeeded: 0, isUnlimited: false, inPlan: true, fits: false }],
     }))
     await mountDialog()
 

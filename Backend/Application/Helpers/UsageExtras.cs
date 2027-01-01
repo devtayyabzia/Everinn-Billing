@@ -31,19 +31,36 @@ public static class UsageExtras
     public static List<string> FindProblems(
         BillingPlanVersion version, ProductApplication application, IReadOnlyDictionary<string, int> usage,
         IReadOnlyCollection<OrganizationExtraRequest> chosenExtras)
+        => FindProblemsByModule(version, application, usage, chosenExtras).SelectMany(module => module.Errors).ToList();
+
+    /// <summary>The same messages under their modules, in module order. A module with none is left out.</summary>
+    public static List<FitCheckModuleDto> FindProblemsByModule(
+        BillingPlanVersion version, ProductApplication application, IReadOnlyDictionary<string, int> usage,
+        IReadOnlyCollection<OrganizationExtraRequest> chosenExtras)
     {
-        var problems = new List<string>();
-        foreach (var (planFeature, feature, used) in FeaturesInUse(version, application, usage))
+        var modules = new List<FitCheckModuleDto>();
+        var inModuleOrder = FeaturesInUse(version, application, usage)
+            .OrderBy(item => FeatureModules.OrderOf(item.Feature))
+            .ThenBy(item => item.Feature.SortOrder);
+        foreach (var (planFeature, feature, used) in inModuleOrder)
         {
             var needed = ExtraUnitsFor(planFeature, used);
             var chosen = chosenExtras.Where(extra => extra.ApplicationFeatureId == feature.Id).Sum(extra => extra.Quantity);
 
+            string problem;
             if (!needed.Fits)
-                problems.Add($"{feature.Name}: {used} in use, but this plan allows at most {planFeature.Quantity + planFeature.MaxAdditionalQuantity}.");
+                problem = $"{feature.Name}: {used} in use, but this plan allows at most {planFeature.Quantity + planFeature.MaxAdditionalQuantity}.";
             else if (chosen < needed.Units)
-                problems.Add($"{feature.Name}: {used} in use, but this plan includes {planFeature.Quantity}. Add at least {needed.Units} extra.");
+                problem = $"{feature.Name}: {used} in use, but this plan includes {planFeature.Quantity}. Add at least {needed.Units} extra.";
+            else
+                continue;
+
+            var name = FeatureModules.NameOf(feature);
+            if (modules.LastOrDefault()?.Name != name)
+                modules.Add(new FitCheckModuleDto { Name = name });
+            modules[^1].Errors.Add(problem);
         }
-        return problems;
+        return modules;
     }
 
     #region Private helpers

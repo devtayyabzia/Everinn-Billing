@@ -8,4 +8,7 @@ public interface IAppJobQueue
 
     /// <summary>Asks Polar some minutes from now whether an invoice was paid, after a card charge whose result is not known.</summary>
     void QueuePaymentCheck(Guid invoiceId);
+
+    /// <summary>Tells Everinn that an organization's subscription or extras changed. Does nothing when it is not linked.</summary>
+    void QueueEverinnSync(Guid organizationId);
 }

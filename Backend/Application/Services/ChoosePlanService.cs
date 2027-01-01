@@ -74,10 +74,8 @@ public sealed class ChoosePlanService
         var version = plan.Versions.Single(item => item.IsCurrent);
         var applications = await LoadApplicationsAsync(version);
 
-        return new FitCheckResultDto
-        {
-            Errors = await FindFitProblemsAsync(organization, version, applications, request.Extras, cancellationToken)
-        };
+        var modules = await FindFitProblemsAsync(organization, version, applications, request.Extras, cancellationToken);
+        return new FitCheckResultDto { Errors = modules.SelectMany(module => module.Errors).ToList(), Modules = modules };
     }
 
     public async Task<UnusedAmountPreviewDto> PreviewUnusedAmount(Guid organizationId, CancellationToken cancellationToken = default)
@@ -119,7 +117,7 @@ public sealed class ChoosePlanService
         // Checked again here, because the usage may have changed since the page showed its answer.
         var problems = await FindFitProblemsAsync(organization, version, applications, request.Extras, cancellationToken);
         if (problems.Count > 0)
-            throw new UserVisibleException(string.Join(" ", problems));
+            throw new UserVisibleException(string.Join(" ", problems.SelectMany(module => module.Errors)));
 
         var company = await _company.GetProfileAsync(cancellationToken);
         var owner = organization.Detail.OwnerUser;
@@ -221,7 +219,7 @@ public sealed class ChoosePlanService
     }
 
     // Only Everinn reports usage for now. Without it in the plan, or without a linked organization, there is nothing to check.
-    private async Task<List<string>> FindFitProblemsAsync(
+    private async Task<List<FitCheckModuleDto>> FindFitProblemsAsync(
         Organization organization, BillingPlanVersion version, IReadOnlyCollection<ProductApplication> applications,
         IReadOnlyCollection<OrganizationExtraRequest> extras, CancellationToken cancellationToken)
     {
@@ -231,7 +229,7 @@ public sealed class ChoosePlanService
             return [];
 
         var usage = await GetEverinnUsageAsync(link.ExternalOrganizationId, cancellationToken);
-        return UsageExtras.FindProblems(version, everinn, usage, extras);
+        return UsageExtras.FindProblemsByModule(version, everinn, usage, extras);
     }
 
     private async Task<IReadOnlyDictionary<string, int>> GetEverinnUsageAsync(string everinnOrganizationId, CancellationToken cancellationToken)

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Billing.Application.Abstractions;
+using Billing.Application.Services;
 using Billing.Core.Domain.Entities;
 using Billing.Core.Domain.Entities.Billing;
 using Billing.Infrastructure.Persistence;
@@ -49,7 +50,7 @@ public class EverinnLinkTests
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
         var everinnId = AddEverinnOrganization("Usage Ltd");
-        SetUsage(everinnId, users: 12, projects: 3, boards: 7);
+        SetUsage(everinnId, users: 10, projects: 3, boards: 7);
 
         var data = await DataAsync(await admin.GetAsync(UsagePath(organizationId, everinnId)));
 
@@ -57,7 +58,7 @@ public class EverinnLinkTests
         Assert.Empty(data.GetProperty("problems").EnumerateArray());
         Assert.Equal("Active", data.GetProperty("status").GetString());
         var features = data.GetProperty("features").EnumerateArray().ToDictionary(feature => feature.GetProperty("name").GetString()!);
-        Assert.Equal((12, 10, 15, true, true), Feature(features["Employees"]));
+        Assert.Equal((10, 10, 15, true, true), Feature(features["Employees"]));
         Assert.Equal((3, 3, 3, true, true), Feature(features["Projects"]));
         Assert.Equal(7, features["Boards"].GetProperty("used").GetInt32());
         Assert.False(features["Boards"].GetProperty("inPlan").GetBoolean());
@@ -77,11 +78,30 @@ public class EverinnLinkTests
         Assert.False(data.GetProperty("features").EnumerateArray().Single(feature => feature.GetProperty("name").GetString() == "Employees").GetProperty("fits").GetBoolean());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(FeatureAdjustmentStatus.PendingPayment)]
+    public async Task Linking_AboveTheIncludedAmountWithoutPaidExtras_IsRefused(FeatureAdjustmentStatus? unpaid)
+    {
+        var (admin, organizationId) = await UnlinkedOrganizationAsync();
+        var everinnId = AddEverinnOrganization("Unpaid Extras Ltd");
+        if (unpaid is { } status)
+            await AddExtraUsersAsync(organizationId, 5, status);
+        SetUsage(everinnId, users: 12);
+
+        using var response = await LinkAsync(admin, organizationId, everinnId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Employees: 12 in use, but this organization has 10. Buy at least 5 extra first.", await response.Content.ReadAsStringAsync());
+        Assert.Null(await ReadLinkAsync(organizationId));
+    }
+
     [Fact]
     public async Task Linking_SavesTheLink_AndSyncsEverinnRightAway()
     {
         var (admin, organizationId) = await UnlinkedOrganizationAsync();
         var everinnId = AddEverinnOrganization("Linked Ltd");
+        await AddExtraUsersAsync(organizationId, 5, FeatureAdjustmentStatus.Active);
         SetUsage(everinnId, users: 12);
 
         var data = await DataAsync(await LinkAsync(admin, organizationId, everinnId));
@@ -221,7 +241,94 @@ public class EverinnLinkTests
         Assert.False(applications[Applications.TimeLinksId].GetProperty("canLink").GetBoolean());
     }
 
+    [Fact]
+    public async Task Linking_SavesTheIdInOneFormat_HoweverItWasTyped()
+    {
+        var (admin, organizationId) = await UnlinkedOrganizationAsync();
+        var everinnId = AddEverinnOrganization("Shouting Ltd");
+        SetUsage(everinnId, users: 1);
+
+        (await LinkAsync(admin, organizationId, $"  {everinnId.ToUpperInvariant()} ")).EnsureSuccessStatusCode();
+
+        Assert.Equal(everinnId, (await ReadLinkAsync(organizationId))!.ExternalOrganizationId);
+    }
+
+    [Theory]
+    [InlineData("not-an-id")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task Linking_AnIdThatIsNotValid_IsRefused(string everinnId)
+    {
+        var (admin, organizationId) = await UnlinkedOrganizationAsync();
+
+        var response = await LinkAsync(admin, organizationId, everinnId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await ReadLinkAsync(organizationId));
+    }
+
+    [Fact]
+    public async Task TheQueuedSync_AsksEverinnToSync_OnlyForALinkedOrganization()
+    {
+        var linked = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        var (_, unlinked) = await UnlinkedOrganizationAsync();
+        var everinnId = (await ReadLinkAsync(linked))!.ExternalOrganizationId;
+
+        await SyncAfterChangeAsync(linked);
+        await SyncAfterChangeAsync(unlinked);
+
+        Assert.Single(_factory.Everinn.Synced, id => id == everinnId);
+        Assert.NotNull((await ReadLinkAsync(linked))!.SyncedAt);
+        Assert.Null(await ReadLinkAsync(unlinked));
+    }
+
+    [Fact]
+    public async Task TheQueuedSync_Fails_WhenEverinnDoesNotAnswer_SoItIsTriedAgain()
+    {
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        var everinnId = (await ReadLinkAsync(organizationId))!.ExternalOrganizationId;
+        _factory.Everinn.SyncFails.Add(everinnId);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => SyncAfterChangeAsync(organizationId));
+
+        Assert.NotNull((await ReadLinkAsync(organizationId))!.SyncFailedAt);
+    }
+
+    [Fact]
+    public async Task ASubscriptionChange_QueuesASync_OnceItIsCommitted()
+    {
+        var organizationId = await EverinnUsageRenewalTests.DueOrganizationAsync(_factory);
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var subscription = await context.TenantSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.TenantId == organizationId);
+        int Queued() => _factory.Jobs.EverinnSyncs.Count(id => id == organizationId);
+        var before = Queued();
+
+        await using (var rolledBack = await context.Database.BeginTransactionAsync())
+        {
+            subscription.Status = SubscriptionStatus.Grace;
+            await context.SaveChangesAsync();
+            await rolledBack.RollbackAsync();
+        }
+        await context.Entry(subscription).ReloadAsync();
+        Assert.Equal(before, Queued());
+
+        await using (var transaction = await context.Database.BeginTransactionAsync())
+        {
+            subscription.Status = SubscriptionStatus.Unpaid;
+            await context.SaveChangesAsync();
+            Assert.Equal(before, Queued());
+            await transaction.CommitAsync();
+        }
+        Assert.Equal(before + 1, Queued());
+    }
+
     #region Private helpers
+
+    private async Task SyncAfterChangeAsync(Guid organizationId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<EverinnLinkService>().SyncAfterChange(organizationId);
+    }
 
     private static string UniqueWord() => "w" + Guid.NewGuid().ToString("N")[..10];
 
@@ -243,6 +350,26 @@ public class EverinnLinkTests
 
     private void SetUsage(string everinnId, int users, int projects = 3, int boards = 0)
         => _factory.Everinn.Usage[everinnId] = new Dictionary<string, int> { ["users"] = users, ["projects"] = projects, ["boards"] = boards };
+
+    private async Task AddExtraUsersAsync(Guid organizationId, int quantity, FeatureAdjustmentStatus status)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var subscription = await context.TenantSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.TenantId == organizationId);
+        context.Add(new TenantFeatureAdjustment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = organizationId,
+            TenantSubscriptionId = subscription.Id,
+            ApplicationFeatureId = ApplicationFeatures.EverinnUsersId,
+            Quantity = quantity,
+            BillingPlanPriceId = subscription.BillingPlanPriceId,
+            Status = status,
+            EffectiveFrom = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+    }
 
     private static Task<HttpResponseMessage> LinkAsync(HttpClient admin, Guid organizationId, string everinnId)
         => admin.PostAsJsonAsync($"/api/admin/organizations/{organizationId}/everinn/link", new { everinnOrganizationId = everinnId });

@@ -1,0 +1,142 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-billing-staging
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+
+    env:
+      RELEASE_DIR_ROOT: /home/ubuntu/billing-staging/releases
+      API_DEPLOY_PATH: /opt/billing-staging/api
+      API_SERVICE_NAME: billing-api-staging
+      API_ENV_FILE: /opt/billing-staging/config/api.env
+      API_HEALTH_URL: http://127.0.0.1:5226/health
+      WEB_DEPLOY_PATH: /var/www/billing-staging
+      WEB_NGINX_SITE: /etc/nginx/sites-available/billing-beta.everinn.io.conf
+      WEB_HOSTNAME: billing-beta.everinn.io
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: Backend/global.json
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: FrontEnd/package-lock.json
+
+      - name: Compute release metadata
+        id: meta
+        run: |
+          echo "release_id=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
+          echo "release_dir=${RELEASE_DIR_ROOT}/${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish API
+        working-directory: Backend
+        run: |
+          dotnet publish WebApi/Billing.WebApi.csproj \
+            -c Release \
+            -r linux-x64 \
+            --self-contained false \
+            -o ../artifacts/api/app \
+            /p:UseAppHost=false
+
+      - name: Build web
+        working-directory: FrontEnd
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stage release artifacts
+        run: |
+          mkdir -p artifacts/web/dist
+          # The real appsettings files are not in git. This one holds the defaults, with no secrets.
+          rm -f artifacts/api/app/appsettings*.json
+          cp deploy/api/appsettings.json artifacts/api/app/appsettings.json
+
+          cp -a deploy/api/deploy.sh artifacts/api/deploy.sh
+          cp -a deploy/api/systemd artifacts/api/systemd
+          cp -a deploy/web/deploy.sh artifacts/web/deploy.sh
+          cp -a deploy/web/nginx artifacts/web/nginx
+          cp -a FrontEnd/dist/. artifacts/web/dist/
+
+          cat > artifacts/api/release.env <<EOF
+          RELEASE_ID=${{ steps.meta.outputs.release_id }}
+          SOURCE_COMMIT=${{ steps.meta.outputs.release_id }}
+          SOURCE_REPO=${GITHUB_REPOSITORY}
+          BUILT_AT=${{ steps.meta.outputs.built_at }}
+          EOF
+
+          cp artifacts/api/release.env artifacts/web/release.env
+
+      - name: Ensure release directory on EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.STAGING_EC2_HOST }}
+          username: ${{ secrets.STAGING_EC2_USER }}
+          key: ${{ secrets.STAGING_EC2_SSH_KEY }}
+          port: ${{ secrets.STAGING_EC2_SSH_PORT || 22 }}
+          script: |
+            set -euo pipefail
+            mkdir -p "${{ steps.meta.outputs.release_dir }}"
+
+      - name: Upload artifacts to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.STAGING_EC2_HOST }}
+          username: ${{ secrets.STAGING_EC2_USER }}
+          key: ${{ secrets.STAGING_EC2_SSH_KEY }}
+          port: ${{ secrets.STAGING_EC2_SSH_PORT || 22 }}
+          source: "artifacts/*"
+          target: ${{ steps.meta.outputs.release_dir }}
+          strip_components: 1
+
+      - name: Run deploy scripts on EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.STAGING_EC2_HOST }}
+          username: ${{ secrets.STAGING_EC2_USER }}
+          key: ${{ secrets.STAGING_EC2_SSH_KEY }}
+          port: ${{ secrets.STAGING_EC2_SSH_PORT || 22 }}
+          envs: API_DEPLOY_PATH,API_SERVICE_NAME,API_ENV_FILE,API_HEALTH_URL,WEB_DEPLOY_PATH,WEB_NGINX_SITE,WEB_HOSTNAME
+          script: |
+            set -euo pipefail
+            RELEASE_DIR="${{ steps.meta.outputs.release_dir }}"
+            cd "$RELEASE_DIR/api"
+            chmod +x deploy.sh
+            ./deploy.sh
+            cd "$RELEASE_DIR/web"
+            chmod +x deploy.sh
+            ./deploy.sh
+
+      - name: Prune old releases on EC2 (keep last 5)
+        if: success()
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.STAGING_EC2_HOST }}
+          username: ${{ secrets.STAGING_EC2_USER }}
+          key: ${{ secrets.STAGING_EC2_SSH_KEY }}
+          port: ${{ secrets.STAGING_EC2_SSH_PORT || 22 }}
+          script: |
+            set -euo pipefail
+            cd "${{ env.RELEASE_DIR_ROOT }}"
+            ls -1t | tail -n +6 | xargs -r -I {} rm -rf -- "{}"

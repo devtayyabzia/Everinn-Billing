@@ -46,11 +46,16 @@ public sealed class EverinnUsageDto
 public sealed class EverinnFeatureUsageDto
 {
     public Guid ApplicationFeatureId { get; set; }
+    public string ModuleName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int Used { get; set; }
     public int? Included { get; set; }
     /// <summary>Included plus every extra the plan sells.</summary>
     public int? Max { get; set; }
+    /// <summary>Included plus the extras paid for: what the usage must fit in.</summary>
+    public int? Limit { get; set; }
+    /// <summary>Extras still to buy for the usage to fit; 0 when it fits or when no amount of extras is enough.</summary>
+    public int ExtraNeeded { get; set; }
     public bool IsUnlimited { get; set; }
     public bool InPlan { get; set; }
     public bool Fits { get; set; }

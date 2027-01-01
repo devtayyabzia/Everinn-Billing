@@ -8,6 +8,7 @@ public static class AppJobsExtensions
     {
         services.AddScoped<IAppJobQueue, HangfireAppJobQueue>();
         services.AddScoped<SuitesSetupJob>();
+        services.AddScoped<EverinnSyncJob>();
         services.AddScoped<PaymentCheckJob>();
         return services;
     }

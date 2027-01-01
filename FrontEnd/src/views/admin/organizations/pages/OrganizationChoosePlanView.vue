@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrganizationDetails, PlanOption, UnusedAmountPreview } from '@/services/organizations'
+import type { FitCheckResult, OrganizationDetails, PlanOption, UnusedAmountPreview } from '@/services/organizations'
 import { ChevronLeft, Expand, LoaderCircle } from '@lucide/vue'
 import { watchDebounced } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -37,7 +37,7 @@ const plan = ref<PlanOption | null>(null)
 const reason = ref('')
 const errors = ref<Record<string, string>>({})
 const formError = ref<string | null>(null)
-const fitErrors = ref<string[]>([])
+const fitModules = ref<FitCheckResult['modules']>([])
 const fitFailure = ref<string | null>(null)
 const saving = ref(false)
 const preview = ref<UnusedAmountPreview | null>(null)
@@ -95,7 +95,7 @@ const dueNow = computed(() => {
 let fitRequestId = 0
 function clearFit() {
   fitRequestId++
-  fitErrors.value = []
+  fitModules.value = []
   fitFailure.value = null
 }
 
@@ -108,12 +108,12 @@ async function checkFit() {
   try {
     const result = await checkPlanFit(props.id, { planId: plan.value.id, extras })
     if (current !== fitRequestId) return
-    fitErrors.value = result.errors
+    fitModules.value = result.modules
     fitFailure.value = null
   }
   catch (failure) {
     if (current !== fitRequestId) return
-    fitErrors.value = []
+    fitModules.value = []
     // Submitting stays possible: the server checks again and refuses if it still can't.
     fitFailure.value = pageError(failure, 'Couldn\'t check whether this plan fits. Please try again.')
   }
@@ -129,7 +129,7 @@ async function submit() {
   if (!form.value.planId) found['org-plan'] = 'Choose a plan.'
   if (!reason.value.trim()) found.reason = 'Give a reason. It is saved with the change.'
   errors.value = found
-  if (Object.keys(found).length || fitErrors.value.length) return
+  if (Object.keys(found).length || fitModules.value.length) return
 
   saving.value = true
   try {
@@ -204,10 +204,13 @@ async function submit() {
                 </Button>
               </template>
             </AppAlert>
-            <AppAlert v-else-if="fitErrors.length" variant="danger" title="This plan is too small for this organization" data-test="fit-errors">
-              <ul class="m-0 list-disc pl-4">
-                <li v-for="error in fitErrors" :key="error">{{ error }}</li>
-              </ul>
+            <AppAlert v-else-if="fitModules.length" variant="danger" title="This plan is too small for this organization" data-test="fit-errors">
+              <div v-for="module in fitModules" :key="module.name" :data-test="`fit-module-${module.name}`">
+                <span class="font-medium">{{ module.name }}</span>
+                <ul class="m-0 list-disc pl-4">
+                  <li v-for="error in module.errors" :key="error">{{ error }}</li>
+                </ul>
+              </div>
             </AppAlert>
 
             <Card as="section" aria-label="Reason" class="gap-4 p-5 md:p-6">

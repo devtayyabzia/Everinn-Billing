@@ -15,8 +15,8 @@ public class UsageExtrasTests
         Name = "Everinn",
         Features =
         [
-            new ApplicationFeature { Id = ApplicationFeatures.EverinnUsersId, Code = "users", Name = "Users" },
-            new ApplicationFeature { Id = ApplicationFeatures.EverinnProjectsId, Code = "projects", Name = "Projects" }
+            new ApplicationFeature { Id = ApplicationFeatures.EverinnUsersId, ModuleId = ApplicationModules.EverinnEmployeeManagementId, Code = "users", Name = "Users" },
+            new ApplicationFeature { Id = ApplicationFeatures.EverinnProjectsId, ModuleId = ApplicationModules.EverinnWorkManagementId, Code = "projects", Name = "Projects" }
         ]
     };
 
@@ -48,6 +48,16 @@ public class UsageExtrasTests
         features[1].IsEnabled = false;
 
         Assert.Empty(UsageExtras.FindProblems(plan, Everinn, Usage(users: 500, projects: 500), []));
+    }
+
+    [Fact]
+    public void Problems_AreGroupedByModule()
+    {
+        var modules = UsageExtras.FindProblemsByModule(Plan(), Everinn, Usage(users: 31, projects: 4), []);
+
+        Assert.Equal(["Employee Management", "Work Management"], modules.Select(module => module.Name));
+        Assert.StartsWith("Users:", Assert.Single(modules[0].Errors));
+        Assert.StartsWith("Projects:", Assert.Single(modules[1].Errors));
     }
 
     private static List<string> FindProblems(int users, int projects, int extraUsers)

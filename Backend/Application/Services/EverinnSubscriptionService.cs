@@ -1,3 +1,4 @@
+using Billing.Application.Helpers;
 using Billing.Application.Abstractions;
 using Billing.Application.DTO;
 using Billing.Application.Specifications;
@@ -36,7 +37,7 @@ public class EverinnSubscriptionService
     {
         var organization = await _organizations.GetBySpec(new OrganizationSpecification
         {
-            EverinnOrganizationId = everinnOrganizationId,
+            EverinnOrganizationId = EverinnIds.Normalize(everinnOrganizationId) ?? everinnOrganizationId,
             IgnoreQueryFilters = true,
             IncludeDetails = true
         });

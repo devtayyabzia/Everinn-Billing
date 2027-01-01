@@ -87,7 +87,7 @@ describe('organizationChoosePlanView', () => {
     setActivePinia(createPinia())
     getOrganization.mockReset().mockResolvedValue(activeOrganization)
     previewUnusedAmount.mockReset().mockResolvedValue(preview)
-    checkPlanFit.mockReset().mockResolvedValue({ errors: [] })
+    checkPlanFit.mockReset().mockResolvedValue({ errors: [], modules: [] })
     listPlanOptions.mockReset().mockResolvedValue(plansPage)
     choosePlan.mockReset()
     document.body.innerHTML = ''
@@ -137,9 +137,10 @@ describe('organizationChoosePlanView', () => {
     }
 
     it('lists what does not fit, and does not submit', async () => {
-      checkPlanFit.mockResolvedValue({ errors: ['Users: 35 in use, but this plan allows at most 30.'] })
+      const error = 'Users: 35 in use, but this plan allows at most 30.'
+      checkPlanFit.mockResolvedValue({ errors: [error], modules: [{ name: 'Employee Management', errors: [error] }] })
       const view = await chooseGrowth()
-      expect(view.find('[data-test="fit-errors"]').text()).toContain('35 in use')
+      expect(view.find('[data-test="fit-module-Employee Management"]').text()).toContain('35 in use')
 
       await view.find('textarea').setValue('Wants a smaller plan')
       await view.find('form').trigger('submit')

@@ -130,25 +130,48 @@ const statusWarning = computed(() => {
   }
 })
 
+// The server sends the features module by module.
+const modules = computed(() => {
+  const groups = new Map<string, EverinnFeatureUsage[]>()
+  for (const feature of usage.value?.features ?? [])
+    groups.set(feature.moduleName, [...groups.get(feature.moduleName) ?? [], feature])
+  return [...groups].map(([name, features]) => ({ name, features }))
+})
+
 const allFit = computed(() => !!usage.value?.features.every(feature => feature.fits))
+
+// Buying extras can't help once the usage is past the most the plan sells.
+const overPlan = computed(() => !!usage.value?.features.some(feature => !feature.fits && !feature.extraNeeded))
+
+const fitSummary = computed(() => {
+  if (allFit.value) return 'All limits fit'
+  return overPlan.value ? 'Over the plan' : 'Extras needed'
+})
+
+function fitText(feature: EverinnFeatureUsage) {
+  if (feature.fits) return 'Fits'
+  return feature.extraNeeded ? `Buy ${feature.extraNeeded} extra` : `Over by ${feature.used - (feature.max ?? 0)}`
+}
 
 const noCap = (feature: EverinnFeatureUsage) => isUncapped((feature.max ?? 0) - (feature.included ?? 0))
 function usedText(feature: EverinnFeatureUsage) {
   if (!feature.inPlan) return `${feature.used} used · Not in the plan`
   if (feature.isUnlimited) return `${feature.used} used · Unlimited`
   if (noCap(feature)) return `${feature.used} used · No cap`
-  return `${feature.used} / ${feature.max}`
+  return `${feature.used} / ${feature.limit}`
 }
 
 function usedPercent(feature: EverinnFeatureUsage) {
-  if (!feature.max) return 100
-  return Math.min(100, Math.round(feature.used / feature.max * 100))
+  if (!feature.limit) return 100
+  return Math.min(100, Math.round(feature.used / feature.limit * 100))
 }
 
 function maxDetail(feature: EverinnFeatureUsage) {
   if (!feature.inPlan || feature.isUnlimited) return ''
   if (noCap(feature)) return `${feature.included} in the plan, no cap`
-  return feature.max === feature.included ? 'No extras sold' : `${feature.included} in the plan, up to ${(feature.max ?? 0) - (feature.included ?? 0)} extra`
+  if (feature.max === feature.included) return 'No extras sold'
+  const paid = `${feature.included} in the plan, ${(feature.limit ?? 0) - (feature.included ?? 0)} extra paid`
+  return feature.max == null ? paid : `${paid} · up to ${feature.max}`
 }
 
 async function link() {
@@ -317,20 +340,23 @@ async function link() {
             <section class="overflow-hidden rounded-xl border" data-test="link-fit">
               <div class="flex items-center justify-between gap-3 bg-muted/60 px-4 py-3">
                 <span class="text-sm font-semibold">Plan & limits check</span>
-                <StatusBadge :tone="allFit ? 'success' : 'danger'" data-test="fit-summary">{{ allFit ? 'All limits fit' : 'Over the plan' }}</StatusBadge>
+                <StatusBadge :tone="allFit ? 'success' : 'danger'" data-test="fit-summary">{{ fitSummary }}</StatusBadge>
               </div>
-              <div v-for="feature in usage.features" :key="feature.applicationFeatureId" class="flex flex-wrap items-center gap-3 border-t px-4 py-3" :data-test="`fit-${feature.name}`">
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="text-sm font-medium">{{ feature.name }}</span>
-                  <span v-if="maxDetail(feature)" class="text-xs text-muted-foreground">{{ maxDetail(feature) }}</span>
-                </span>
-                <span class="flex flex-col items-end gap-1">
-                  <span class="text-[13px] tabular-nums">{{ usedText(feature) }}</span>
-                  <span v-if="feature.inPlan && !feature.isUnlimited" class="h-1 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                    <span :class="['block h-full rounded-full', feature.fits ? 'bg-foreground' : 'bg-danger']" :style="{ width: `${usedPercent(feature)}%` }" />
+              <div v-for="module in modules" :key="module.name" :data-test="`fit-module-${module.name}`">
+                <h4 class="m-0 border-t px-4 pt-3 text-xs font-semibold text-muted-foreground">{{ module.name }}</h4>
+                <div v-for="feature in module.features" :key="feature.applicationFeatureId" class="flex flex-wrap items-center gap-3 px-4 py-3" :data-test="`fit-${feature.name}`">
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="text-sm font-medium">{{ feature.name }}</span>
+                    <span v-if="maxDetail(feature)" class="text-xs text-muted-foreground">{{ maxDetail(feature) }}</span>
                   </span>
-                </span>
-                <StatusBadge :tone="feature.fits ? 'success' : 'danger'">{{ feature.fits ? 'Fits' : `Over by ${feature.used - (feature.max ?? 0)}` }}</StatusBadge>
+                  <span class="flex flex-col items-end gap-1">
+                    <span class="text-[13px] tabular-nums">{{ usedText(feature) }}</span>
+                    <span v-if="feature.inPlan && !feature.isUnlimited" class="h-1 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                      <span :class="['block h-full rounded-full', feature.fits ? 'bg-foreground' : 'bg-danger']" :style="{ width: `${usedPercent(feature)}%` }" />
+                    </span>
+                  </span>
+                  <StatusBadge :tone="feature.fits ? 'success' : 'danger'">{{ fitText(feature) }}</StatusBadge>
+                </div>
               </div>
             </section>
 

@@ -29,7 +29,7 @@ public sealed record EverinnOrganizationCheck(bool SlugAvailable, bool OwnerHasA
 
 /// <summary>Everinn reads this shape (BillingCreateOrganizationRequest); a change there must be made here too.</summary>
 public sealed record EverinnNewOrganization(
-    Guid BillingOrganizationId, string Name, string Slug, string CountryCode, EverinnNewOwner Owner, EverinnSubscriptionDto Subscription);
+    Guid BillingOrganizationId, string Name, string Slug, string CountryCode, string? Currency, EverinnNewOwner Owner, EverinnSubscriptionDto Subscription);
 
 public sealed record EverinnNewOwner(string FirstName, string LastName, string Email);
 

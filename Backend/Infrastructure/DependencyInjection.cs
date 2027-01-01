@@ -63,11 +63,12 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         // PostgreSQL. Split queries avoid cartesian explosion, and the interceptor turns deletes into soft deletes.
+        services.AddScoped<EverinnSyncInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) =>
         {
             var connectionString = provider.GetRequiredService<IOptions<ConnectionStringsConfig>>().Value.DefaultConnection;
             options.UseNpgsql(connectionString, npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
-                .AddInterceptors(new SoftDeleteInterceptor());
+                .AddInterceptors(new SoftDeleteInterceptor(), provider.GetRequiredService<EverinnSyncInterceptor>());
         });
 
         AddEmail(services, configuration);

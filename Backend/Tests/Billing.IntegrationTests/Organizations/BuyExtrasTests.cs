@@ -367,6 +367,20 @@ public class BuyExtrasTests
     }
 
     // Paid, linked to Everinn, and day 25 of a 31-day period.
+    [Fact]
+    public async Task PayingForExtras_QueuesAnEverinnSync()
+    {
+        var organizationId = await ActiveOrganizationAsync();
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var data = await DataAsync(await BuyAsync(admin, organizationId, 5));
+        int Queued() => _factory.Jobs.EverinnSyncs.Count(id => id == organizationId);
+        var before = Queued();
+
+        (await PayAsync(admin, data.GetProperty("invoiceId").GetGuid(), Today)).EnsureSuccessStatusCode();
+
+        Assert.True(Queued() > before);
+    }
+
     private async Task<Guid> ActiveOrganizationAsync()
     {
         var organizationId = await DueOrganizationAsync(_factory);

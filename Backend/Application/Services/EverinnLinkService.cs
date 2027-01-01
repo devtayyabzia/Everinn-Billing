@@ -2,8 +2,8 @@ using Billing.Application.Abstractions;
 using Billing.Application.Common;
 using Billing.Application.DTO;
 using Billing.Application.Exceptions;
+using Billing.Application.Helpers;
 using Billing.Application.Specifications;
-using Billing.Core.Domain.Billing;
 using Billing.Core.Domain.Entities;
 using Billing.Core.Domain.Entities.Billing;
 using Microsoft.Extensions.Logging;
@@ -97,7 +97,7 @@ public class EverinnLinkService
         var organization = await ReadOrganizationAsync(organizationId);
         everinnOrganizationId = string.IsNullOrWhiteSpace(everinnOrganizationId)
             ? EverinnLink(organization)?.ExternalOrganizationId ?? throw new UserVisibleException($"{organization.Name} is not linked to Everinn.")
-            : everinnOrganizationId.Trim();
+            : ValidId(everinnOrganizationId);
 
         var problems = await FindLinkProblemsAsync(organization, everinnOrganizationId);
         return await CheckUsageAsync(organization, everinnOrganizationId, problems, cancellationToken);
@@ -108,6 +108,7 @@ public class EverinnLinkService
         var everinnOrganizationId = request.EverinnOrganizationId?.Trim();
         if (string.IsNullOrEmpty(everinnOrganizationId))
             throw new UserVisibleException("Choose an organization in Everinn.");
+        everinnOrganizationId = ValidId(everinnOrganizationId);
 
         var organization = await ReadOrganizationAsync(organizationId);
         var problems = await FindLinkProblemsAsync(organization, everinnOrganizationId);
@@ -142,7 +143,26 @@ public class EverinnLinkService
         return result;
     }
 
+    /// <summary>
+    /// The queued sync after a subscription change. Nothing to do for an organization that is not linked; throws when
+    /// Everinn does not answer, so it is tried again.
+    /// </summary>
+    public async Task SyncAfterChange(Guid organizationId, CancellationToken cancellationToken = default)
+    {
+        var organization = await _organizations.GetBySpec(new OrganizationSpecification { Id = organizationId, IgnoreQueryFilters = true, IncludeApplications = true });
+        var link = organization == null ? null : EverinnLink(organization);
+        if (link == null)
+            return;
+
+        link.Organization = null!;
+        if (!(await SyncLinkAsync(link, cancellationToken)).Synced)
+            throw new HttpRequestException(SyncFailedMessage);
+    }
+
     #region Private helpers
+
+    private static string ValidId(string everinnOrganizationId)
+        => EverinnIds.Normalize(everinnOrganizationId) ?? throw new UserVisibleException("That is not a valid Everinn organization ID.");
 
     private async Task<Organization> ReadOrganizationAsync(Guid organizationId)
         => await _organizations.GetBySpec(new OrganizationSpecification { Id = organizationId, IgnoreQueryFilters = true, IncludeApplications = true })
@@ -178,44 +198,10 @@ public class EverinnLinkService
         var usage = await ReadUsageAsync(everinnOrganizationId, cancellationToken);
         var everinn = (await _applications.GetListBySpec(new ApplicationSpecification { Ids = [Applications.EverinnId], IncludeFeatures = true })).Single();
 
-        var features = new List<EverinnFeatureUsageDto>();
-        foreach (var feature in everinn.Features.OrderBy(item => item.SortOrder))
-        {
-            if (!usage.TryGetValue(feature.Code, out var used))
-                continue;
-            var planFeature = planApplication?.Features.FirstOrDefault(item => item.ApplicationFeatureId == feature.Id && item.IsEnabled);
-            var row = ToFeatureUsage(feature, used, planFeature, isUnrestricted);
-            if (!row.Fits)
-                problems.Add($"{row.Name}: {used} in use, but this plan allows at most {row.Max}.");
-            features.Add(row);
-        }
+        var features = EverinnFit.Compare(everinn, subscription, usage);
+        problems.AddRange(features.Select(EverinnFit.Problem).OfType<string>());
 
         return new EverinnUsageDto { Status = subscription?.Status, Problems = problems, CanLink = problems.Count == 0, Features = features };
-    }
-
-    private static EverinnFeatureUsageDto ToFeatureUsage(ApplicationFeature feature, int used, SubscriptionPlanFeature? planFeature, bool isUnrestricted)
-    {
-        var row = new EverinnFeatureUsageDto { ApplicationFeatureId = feature.Id, Name = feature.Name, Used = used, Fits = true };
-        if (isUnrestricted)
-        {
-            row.InPlan = true;
-            row.IsUnlimited = true;
-            return row;
-        }
-        // A feature the plan leaves out is not checked, as when choosing a plan.
-        if (planFeature == null)
-            return row;
-
-        row.InPlan = true;
-        row.IsUnlimited = planFeature.IsUnlimited;
-        if (planFeature.IsUnlimited)
-            return row;
-
-        row.Included = planFeature.Quantity ?? 0;
-        row.Max = row.Included + planFeature.MaxAdditionalQuantity;
-        var limit = new FeatureLimit(planFeature.Quantity, planFeature.IsUnlimited, planFeature.MaxAdditionalQuantity, planFeature.AdditionalQuantityStep);
-        row.Fits = BillingPricing.ExtraUnitsFor(limit, used).Fits;
-        return row;
     }
 
     private Task<TenantSubscription?> ReadSubscriptionAsync(Guid organizationId, bool? isCurrent)

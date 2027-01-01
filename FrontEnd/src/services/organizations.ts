@@ -421,6 +421,8 @@ export interface ChoosePlanResult {
 
 export interface FitCheckResult {
   errors: string[]
+  /** The same errors grouped by module. */
+  modules: { name: string, errors: string[] }[]
 }
 
 export interface UnusedAmountLine {
@@ -536,12 +538,17 @@ export interface EverinnOrganizationList {
 
 export interface EverinnFeatureUsage {
   applicationFeatureId: string
+  moduleName: string
   name: string
   used: number
   /** Empty when unlimited or not in the plan. */
   included?: number | null
   /** Included plus every extra the plan sells. */
   max?: number | null
+  /** Included plus the extras paid for: what the usage must fit in. */
+  limit?: number | null
+  /** Extras still to buy for the usage to fit. */
+  extraNeeded?: number
   isUnlimited: boolean
   inPlan: boolean
   fits: boolean

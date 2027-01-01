@@ -8,7 +8,9 @@ public sealed class FakeAppJobQueue : IAppJobQueue
 {
     public ConcurrentQueue<(Guid OrganizationId, Guid? StartedByUserId)> EverinnSetups { get; } = new();
     public ConcurrentQueue<Guid> PaymentChecks { get; } = new();
+    public ConcurrentQueue<Guid> EverinnSyncs { get; } = new();
 
     public void QueueEverinnSetup(Guid organizationId, Guid? startedByUserId) => EverinnSetups.Enqueue((organizationId, startedByUserId));
     public void QueuePaymentCheck(Guid invoiceId) => PaymentChecks.Enqueue(invoiceId);
+    public void QueueEverinnSync(Guid organizationId) => EverinnSyncs.Enqueue(organizationId);
 }

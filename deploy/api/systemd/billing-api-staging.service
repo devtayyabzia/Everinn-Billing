@@ -1,0 +1,18 @@
+[Unit]
+Description=Billing API (staging)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/billing-staging/api
+ExecStart=/usr/bin/dotnet /opt/billing-staging/api/Billing.WebApi.dll
+EnvironmentFile=/opt/billing-staging/api/.env
+Environment=ASPNETCORE_ENVIRONMENT=Staging
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5226
+Restart=always
+RestartSec=5
+User=www-data
+Group=www-data
+
+[Install]
+WantedBy=multi-user.target

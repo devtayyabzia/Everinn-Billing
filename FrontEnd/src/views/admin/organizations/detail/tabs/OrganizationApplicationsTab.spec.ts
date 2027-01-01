@@ -52,8 +52,8 @@ describe('OrganizationApplicationsTab', () => {
       canLink: false,
       problems: [],
       features: [
-        { applicationFeatureId: 'u', name: 'Users', used: 8, included: 10, max: 20, isUnlimited: false, inPlan: true, fits: true },
-        { applicationFeatureId: 'p', name: 'Projects', used: 12, included: 20, max: 20, isUnlimited: false, inPlan: true, fits: true },
+        { applicationFeatureId: 'u', name: 'Users', used: 12, included: 10, max: 20, limit: 15, isUnlimited: false, inPlan: true, fits: true },
+        { applicationFeatureId: 'p', name: 'Projects', used: 12, included: 20, max: 20, limit: 20, isUnlimited: false, inPlan: true, fits: true },
         { applicationFeatureId: 'b', name: 'Boards', used: 31, isUnlimited: true, inPlan: true, fits: true },
       ],
     })
@@ -63,7 +63,7 @@ describe('OrganizationApplicationsTab', () => {
     expect(view.find('[data-test="external-id"]').text()).toBe('everinn-1')
     expect(view.find('[data-test="last-synced"]').text()).not.toBe('Never')
     const usage = view.find('[data-test="usage"]').text()
-    expect(usage).toContain('8 of 10')
+    expect(usage).toContain('12 of 15')
     expect(usage).toContain('Up to 20 with extras')
     expect(usage).toContain('12 of 20')
     expect(usage).toContain('31 of unlimited')

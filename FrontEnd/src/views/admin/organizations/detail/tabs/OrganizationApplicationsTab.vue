@@ -47,12 +47,12 @@ function lastSynced(application: OrganizationApplication) {
 function limitText(feature: EverinnFeatureUsage) {
   if (!feature.inPlan) return `${feature.used} · not in the plan`
   if (feature.isUnlimited) return `${feature.used} of unlimited`
-  return `${feature.used} of ${feature.included}`
+  return `${feature.used} of ${feature.limit}`
 }
 
 function percent(feature: EverinnFeatureUsage) {
-  if (!feature.inPlan || feature.isUnlimited || !feature.included) return 0
-  return Math.min(100, Math.round((feature.used / feature.included) * 100))
+  if (!feature.inPlan || feature.isUnlimited || !feature.limit) return 0
+  return Math.min(100, Math.round((feature.used / feature.limit) * 100))
 }
 
 function note(application: OrganizationApplication) {
@@ -114,7 +114,7 @@ async function syncNow() {
           <li v-for="feature in usage.features" :key="feature.applicationFeatureId" class="flex flex-col gap-1.5">
             <span class="flex justify-between gap-2"><span class="font-medium">{{ feature.name }}</span><span class="tabular-nums">{{ limitText(feature) }}</span></span>
             <span class="h-1.5 overflow-hidden rounded-full bg-muted"><span class="block h-full rounded-full bg-foreground" :style="{ width: `${percent(feature)}%` }" /></span>
-            <span v-if="feature.max != null && feature.max !== feature.included" class="text-xs text-muted-foreground">{{ isUncapped(feature.max - (feature.included ?? 0)) ? 'No cap' : `Up to ${feature.max} with extras` }}</span>
+            <span v-if="feature.max != null && feature.max !== feature.limit" class="text-xs text-muted-foreground">{{ isUncapped(feature.max - (feature.included ?? 0)) ? 'No cap' : `Up to ${feature.max} with extras` }}</span>
           </li>
         </ul>
       </template>

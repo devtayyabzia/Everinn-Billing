@@ -94,6 +94,8 @@ public class EverinnSetupTests
         Assert.Equal(name, request.Name);
         Assert.Equal(await SlugAsync(organizationId), request.Slug);
         Assert.Equal(CreateOrganizationTests.Country, request.CountryCode);
+        // The currency it is billed in, which Everinn starts the organization with.
+        Assert.Equal("PKR", request.Currency);
         Assert.Equal(("Ayesha", "Khan", email), (request.Owner.FirstName, request.Owner.LastName, request.Owner.Email));
         Assert.Equal(organizationId, request.Subscription.OrganizationId);
         var users = request.Subscription.Features.Single(feature => feature.Code == "users");
@@ -152,6 +154,23 @@ public class EverinnSetupTests
         await Assert.ThrowsAsync<HttpRequestException>(() => SetUpAsync(organizationId, null));
 
         Assert.Null(await ReadLinkAsync(organizationId));
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(12, false)]
+    public async Task SetUp_WhenEverinnAlreadyHasTheOrganization_LinksOnlyWhenItsUsageFits(int users, bool linked)
+    {
+        var admin = await _factory.CreateSystemAdminClientAsync();
+        var planId = await EverinnUsageRenewalTests.EverinnPlanAsync(_factory, admin);
+        var organizationId = await CreateAsync(admin, planId, NewEmail());
+        var everinnId = Guid.NewGuid().ToString();
+        _factory.Everinn.Existing[organizationId] = everinnId;
+        _factory.Everinn.Usage[everinnId] = new Dictionary<string, int> { ["users"] = users, ["projects"] = 0, ["boards"] = 0 };
+
+        await SetUpAsync(organizationId, null);
+
+        Assert.Equal(linked, await ReadLinkAsync(organizationId) != null);
     }
 
     [Fact]

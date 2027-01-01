@@ -47,6 +47,9 @@ public sealed class FakeEverinnClient : IEverinnClient
     /// <summary>Every organization Everinn created, with the id it gave.</summary>
     public List<(EverinnNewOrganization Request, string Id)> Created { get; } = [];
 
+    /// <summary>Billing organizations Everinn already has an organization for, with its id.</summary>
+    public Dictionary<Guid, string> Existing { get; } = [];
+
     public Task<EverinnOrganizationCheck> CheckOrganizationAsync(string slug, string ownerEmail, CancellationToken cancellationToken = default)
     {
         if (UnreachableEmails.Contains(ownerEmail))
@@ -58,6 +61,8 @@ public sealed class FakeEverinnClient : IEverinnClient
     {
         if (Unreachable.Contains(organization.BillingOrganizationId))
             throw new HttpRequestException("Everinn is unavailable.");
+        if (Existing.TryGetValue(organization.BillingOrganizationId, out var existingId))
+            return Task.FromResult(new EverinnCreatedOrganization(existingId, false, false));
         lock (Created)
         {
             var existing = Created.FirstOrDefault(item => item.Request.BillingOrganizationId == organization.BillingOrganizationId);

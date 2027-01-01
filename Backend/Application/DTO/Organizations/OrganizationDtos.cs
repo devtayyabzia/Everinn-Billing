@@ -140,6 +140,14 @@ public sealed class FitCheckRequest
 public sealed class FitCheckResultDto
 {
     public List<string> Errors { get; set; } = [];
+    /// <summary>The same errors grouped by module.</summary>
+    public List<FitCheckModuleDto> Modules { get; set; } = [];
+}
+
+public sealed class FitCheckModuleDto
+{
+    public string Name { get; set; } = string.Empty;
+    public List<string> Errors { get; set; } = [];
 }
 
 /// <summary>What changing plan would credit from the current subscription, before anything is submitted.</summary>

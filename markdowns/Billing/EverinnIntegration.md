@@ -28,7 +28,9 @@
 - If billing no longer knows an organization, its row stays as it is and a warning is logged.
 - Only the features billing sends are changed, so Rota stays as it is.
 
-**Not built:** nothing enforces the limits, the access rules or the 7-day rule yet, and `TenantFeatureUsages` is still not filled. Until the "changed" webhook exists, a change in billing can take up to a day to reach Everinn.
+**Not built:** nothing enforces the limits, the access rules or the 7-day rule yet, and `TenantFeatureUsages` is still not filled. There is no "changed" webhook. Since 2027-01-01 billing instead asks Everinn to sync a linked organization about 10 seconds after its subscription or extras change, and retries if Everinn does not answer.
+
+The linked Everinn organization ID must be a valid ID, and billing stores it in one format (lowercase, with hyphens).
 
 ## Decisions (2026-12-19)
 
@@ -157,6 +159,16 @@ Billing asks Everinn for the usage, then compares it with the plan. A feature fi
 - Built for renewal (2026-12-19) and for changing or restarting a plan (2026-12-20). Both use `UsageExtras`, so they cannot disagree.
 - A failed usage request is tried 2 more times (`EverinnClientRegistration`, Microsoft.Extensions.Http.Resilience on Polly): 4 seconds for each try, 15 in all. Refusals such as 401 and 404 are not tried again.
 - When Everinn does not answer, the Choose plan page says so and offers **Check again**. Submitting is refused until Everinn answers.
+
+## Fit check on linking (changed 2027-01-01)
+
+Linking is stricter than choosing a plan in one way: nothing can be chosen while linking, so the usage of every feature must already fit within the included quantity plus the extras **paid for** (Active). Otherwise linking is refused. The automatic setup applies the same check when Suits answers with an organization it already had, and leaves it unlinked.
+
+Both fit checks (linking and choosing a plan) show their results grouped by module. Everinn's usage endpoint returns the flat `features` list billing reads and, on `feature/application-modules`, the same counts under `modules`.
+
+## Creating an organization (2027-01-01)
+
+The create request carries the currency the organization is billed in, and Everinn starts the organization with it (PKR when there is none). On the Everinn side this is on `feature/application-modules`, which also has organization creation merged in.
 
 ## Access
 

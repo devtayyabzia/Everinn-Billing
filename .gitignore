@@ -27,3 +27,6 @@ Backend/WebApi/appsettings.Development.json
 
 # Uploaded attachments
 Backend/WebApi/wwwroot/UploadedFiles/
+
+# Private keys (SSH keys, certificates)
+*.pem
